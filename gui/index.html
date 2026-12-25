@@ -4,233 +4,669 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>استوديو أتمتة الفيديو — Multi-Brand AI Video Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&family=Tajawal:wght@500;700&display=swap" rel="stylesheet" />
 <style>
-  :root { --bg:#0d1117; --card:#161b22; --border:#262d38; --accent:#f6c957; --text:#eef2f6; --muted:#94a3b8; --ok:#22c55e; --err:#ef4444; }
+  :root { --bg:#0d1117; --card:#161b22; --card2:#10151d; --border:#262d38; --accent:#f6c957; --text:#eef2f6; --muted:#94a3b8; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444; }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:'Cairo','Tajawal',system-ui,sans-serif; background:var(--bg); color:var(--text); }
-  header { display:flex; justify-content:space-between; align-items:center; padding:16px 26px; background:#11161e; border-bottom:1px solid var(--border); }
-  header h1 { margin:0; font-size:20px; color:var(--accent); }
-  .tabs { display:flex; gap:8px; }
-  .tab { background:transparent; border:1px solid var(--border); color:var(--muted); padding:8px 16px; border-radius:10px; cursor:pointer; font-weight:700; font-family:inherit; }
+  body { margin:0; font-family:'Cairo','Tajawal',system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; padding:14px 24px; background:#11161e; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:40; }
+  header h1 { margin:0; font-size:19px; color:var(--accent); display:flex; align-items:center; gap:8px; }
+  .tabs { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .tab { background:transparent; border:1px solid var(--border); color:var(--muted); padding:7px 14px; border-radius:10px; cursor:pointer; font-weight:700; font-family:inherit; font-size:13px; }
   .tab.active { background:var(--accent); color:#0d1117; border-color:var(--accent); }
-  main { max-width:1100px; margin:24px auto; padding:0 20px; }
+  .health-bar { max-width:1140px; margin:14px auto 0; padding:0 20px; }
+  .health-pill { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; background:#121923; border:1px solid var(--border); border-radius:12px; padding:10px 16px; font-size:13px; }
+  .health-pill.warn { border-color:var(--warn); background:#231b0e; }
+  .health-chips { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .chip { padding:3px 10px; border-radius:999px; font-size:11px; font-weight:700; background:#1e2633; color:var(--muted); }
+  .chip.ok { background:#14532d; color:#86efac; }
+  .chip.no { background:#451a1a; color:#fca5a5; }
+  main { max-width:1140px; margin:16px auto 40px; padding:0 20px; }
   .panel { display:none; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:22px; }
   .panel.active { display:block; }
-  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .grid3 { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; }
   label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; font-weight:700; }
   input, select, textarea { width:100%; background:#0d1117; border:1px solid var(--border); color:var(--text); border-radius:10px; padding:10px 12px; font-family:inherit; font-size:14px; }
-  textarea { min-height:150px; resize:vertical; line-height:1.6; }
-  .btn { background:var(--accent); color:#0d1117; border:none; border-radius:10px; padding:11px 20px; font-weight:800; font-size:14px; cursor:pointer; font-family:inherit; }
+  input.ltr, select.ltr { direction:ltr; text-align:left; }
+  textarea { min-height:150px; resize:vertical; line-height:1.65; }
+  .btn { background:var(--accent); color:#0d1117; border:none; border-radius:10px; padding:10px 18px; font-weight:800; font-size:13px; cursor:pointer; font-family:inherit; display:inline-flex; align-items:center; gap:6px; }
+  .btn:disabled { opacity:0.5; cursor:not-allowed; }
   .btn.sec { background:#212836; color:var(--text); border:1px solid var(--border); }
+  .btn.danger { background:#7f1d1d; color:#fee2e2; border:1px solid #ef4444; }
+  .btn.sm { padding:6px 12px; font-size:12px; }
   .row { margin-bottom:16px; }
-  .box { background:#0f141c; border:1px dashed #334155; border-radius:12px; padding:14px; margin-top:10px; }
-  .logs { background:#090c10; border:1px solid var(--border); border-radius:10px; padding:12px; font-family:monospace; font-size:12px; direction:ltr; text-align:left; max-height:220px; overflow:auto; white-space:pre-wrap; color:#cbd5e1; }
-  #toast { position:fixed; bottom:24px; left:24px; background:#14532d; color:#dcfce7; border:1px solid #22c55e; padding:12px 18px; border-radius:12px; font-weight:700; display:none; box-shadow:0 12px 30px rgba(0,0,0,0.45); z-index:99; max-width:460px; }
+  .box { background:var(--card2); border:1px solid var(--border); border-radius:12px; padding:14px; margin-top:10px; }
+  .dropzone { border:2px dashed #334155; border-radius:12px; padding:18px; text-align:center; background:#0c1118; cursor:pointer; transition:border-color .15s; }
+  .dropzone.drag { border-color:var(--accent); background:#181d26; }
+  .stepper { display:grid; grid-template-columns:repeat(5, 1fr); gap:8px; margin:14px 0; }
+  .step { background:#0e131b; border:1px solid var(--border); border-radius:10px; padding:8px; text-align:center; font-size:12px; color:var(--muted); }
+  .step.active { border-color:var(--accent); color:var(--accent); font-weight:800; background:#1c1910; }
+  .step.done { border-color:var(--ok); color:#86efac; background:#0e2416; }
+  .logs { background:#090c10; border:1px solid var(--border); border-radius:10px; padding:12px; font-family:monospace; font-size:12px; max-height:240px; overflow:auto; color:#cbd5e1; }
+  .logs .line { unicode-bidi:plaintext; white-space:pre-wrap; padding:1px 0; }
+  .checker { background-image:linear-gradient(45deg,#2a313d 25%,transparent 25%),linear-gradient(-45deg,#2a313d 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#2a313d 75%),linear-gradient(-45deg,transparent 75%,#2a313d 75%); background-size:16px 16px; background-position:0 0,0 8px,8px -8px,-8px 0; background-color:#1b2029; border-radius:10px; padding:12px; display:flex; align-items:center; justify-content:center; min-height:90px; }
+  .checker img { max-height:74px; max-width:100%; object-fit:contain; }
+  .thumb-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(135px, 1fr)); gap:10px; margin-top:10px; }
+  .thumb { background:#0d1117; border:1px solid var(--border); border-radius:8px; overflow:hidden; position:relative; }
+  .thumb img { width:100%; height:95px; object-fit:cover; display:block; }
+  .thumb .del { position:absolute; top:4px; left:4px; background:rgba(127,29,29,0.9); color:#fff; border:none; border-radius:6px; padding:2px 6px; font-size:11px; cursor:pointer; }
+  .thumb .cap { padding:5px; font-size:10px; color:var(--muted); direction:ltr; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .card-item { background:#0d1117; border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px; }
+  .progress-bar { height:8px; background:#1e2633; border-radius:999px; overflow:hidden; margin-top:8px; display:none; }
+  .progress-bar > div { height:100%; background:var(--accent); width:0%; transition:width .15s; }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin-top:10px; }
+  th, td { border:1px solid var(--border); padding:8px; text-align:right; }
+  th { background:#11161e; color:var(--accent); }
+  #toast { position:fixed; bottom:22px; left:22px; background:#14532d; color:#dcfce7; border:1px solid #22c55e; padding:12px 16px; border-radius:12px; font-weight:700; display:none; box-shadow:0 12px 30px rgba(0,0,0,0.45); z-index:99; max-width:480px; gap:12px; align-items:center; }
   #toast.err { background:#7f1d1d; color:#fee2e2; border-color:#ef4444; }
-  .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; }
-  .badge.ok { background:#14532d; color:#86efac; }
-  .badge.no { background:#3f1d1d; color:#fca5a5; }
+  #toast button { background:transparent; border:none; color:inherit; font-size:18px; cursor:pointer; }
+  details summary { cursor:pointer; font-weight:700; color:var(--accent); user-select:none; }
+  @media (max-width: 780px) {
+    .grid2, .grid3, .stepper { grid-template-columns:1fr; }
+    header { padding:12px 14px; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1>🎬 استوديو أتمتة الفيديو الذكي (Multi-Brand • BYOK)</h1>
+  <h1>🎬 استوديو أتمتة الفيديو الذكي <span class="chip">Multi-Brand • BYOK</span></h1>
   <div class="tabs">
     <button class="tab active" onclick="openTab('studio', this)">إنشاء فيديو</button>
-    <button class="tab" onclick="openTab('brand', this)">تأسيس براند ومكتبة الوسائط</button>
-    <button class="tab" onclick="openTab('keys', this)">مفاتيح API (BYOK)</button>
+    <button class="tab" onclick="openTab('brand', this)">البراند والمكتبة</button>
+    <button class="tab" onclick="openTab('history', this); loadHistory();">سجل المشاريع</button>
+    <button class="tab" onclick="openTab('keys', this)">مفاتيح API</button>
+    <button class="btn danger sm" title="إغلاق الخادم المحلي نظيفاً" onclick="shutdownServer()">⏻ إغلاق</button>
   </div>
 </header>
+
+<div class="health-bar">
+  <div id="health_pill" class="health-pill">
+    <div class="health-chips" id="health_chips"><span class="chip">جاري فحص جاهزية النظام...</span></div>
+    <button id="health_fix_btn" class="btn sm sec" style="display:none;" onclick="jumpToKeys()">⚙️ إكمال الإعداد</button>
+  </div>
+</div>
 
 <main>
   <!-- TAB 1: VIDEO STUDIO -->
   <section id="tab-studio" class="panel active">
-    <div class="row">
-      <label>نص السكريبت (المعطى الإجباري الوحيد) *</label>
-      <textarea id="script_text" placeholder="اكتب أو الصق سكريبت الفيديو هنا..."></textarea>
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+      <label style="margin:0;">نص السكريبت (المعطى الإجباري الوحيد) *</label>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button class="btn sec sm" onclick="loadPreset('history')">قالب تاريخي</button>
+        <button class="btn sec sm" onclick="loadPreset('street')">قالب شارع</button>
+        <button class="btn sec sm" onclick="loadPreset('ad')">قالب إعلاني</button>
+      </div>
     </div>
-    <div class="grid2 row">
+    <div class="row">
+      <textarea id="script_text" oninput="updateScriptStats()" placeholder="اكتب أو الصق سكريبت الفيديو هنا..."></textarea>
+      <div id="script_stats" style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-top:6px;">
+        <span>0 كلمة | المدة المقدّرة: 0 ثانية</span>
+        <span id="duration_warn"></span>
+      </div>
+    </div>
+
+    <div class="grid3 row">
       <div>
         <label>البراند / المؤسسة</label>
         <select id="brand_select"></select>
       </div>
       <div>
-        <label>اسم المشروع (اختياري)</label>
-        <input id="project_name" placeholder="مثال: friday_market_01" />
+        <label>اسم المشروع (إنجليزي — اختياري)</label>
+        <input id="project_name" class="ltr" placeholder="friday_market_01" />
+      </div>
+      <div>
+        <label>المدة المستهدفة (ثانية)</label>
+        <input id="duration_sec" class="ltr" type="number" value="40" min="15" max="120" oninput="updateScriptStats()" />
       </div>
     </div>
-    <div class="grid2 row">
+
+    <div class="grid3 row">
       <div>
         <label>محرك الصوت</label>
-        <select id="tts_mode">
+        <select id="tts_mode" onchange="toggleVoiceControls()">
           <option value="fish-s3-free">Fish Audio S3 Pro (:free — صوت مثبّت)</option>
           <option value="skip">تخطّي الصوت (سأضيف الصوت يدوياً)</option>
         </select>
       </div>
+      <div id="voice_select_wrap">
+        <label>الصوت المرجعي <span id="voice_txt_badge" class="chip"></span></label>
+        <div style="display:flex; gap:6px;">
+          <select id="voice_select" onchange="updateVoicePreview()"></select>
+          <button class="btn sec sm" title="سماع عينة الصوت" onclick="playVoiceSample()">▶️</button>
+        </div>
+        <audio id="voice_audio_preview" style="display:none;"></audio>
+      </div>
       <div>
-        <label>اختر الصوت المرجعي</label>
-        <select id="voice_select"></select>
+        <label>مزاج الموسيقى الخلفية (BGM)</label>
+        <select id="bgm_mood">
+          <option value="auto">تلقائي حسب قرار الـ Agent</option>
+          <option value="daily_life_warm">دافئ / حياة يومية</option>
+          <option value="historical_warm">تاريخي / بيانو وثائقي</option>
+          <option value="news_calm">إخباري هادئ</option>
+          <option value="inspiring">ملهم / تجاري</option>
+          <option value="none">بدون موسيقى خلفية</option>
+        </select>
       </div>
     </div>
 
-    <div class="box row">
-      <label>🎙️ إضافة صوت مرجعي جديد (يقبل MP3 / M4A / WAV / OGG — يُحوّل تلقائياً إلى MP3 موحّد)</label>
-      <div class="grid2">
-        <input id="new_voice_name" placeholder="اسم الصوت (مثال: narrator_formal)" />
-        <input id="new_voice_file" type="file" accept="audio/*" />
+    <details id="add_voice_details" class="box row">
+      <summary>🎙️ إضافة صوت مرجعي جديد (يقبل MP3 / M4A / WAV / OGG — تحويل تلقائي لـ MP3)</summary>
+      <div style="margin-top:12px;">
+        <div class="grid2 row">
+          <input id="new_voice_name" class="ltr" placeholder="narrator_formal" />
+          <input id="new_voice_transcript" placeholder="النص المنطوق داخل المقطع (اختياري لتحسين الاستنساخ)" />
+        </div>
+        <div class="dropzone" id="voice_dropzone" onclick="document.getElementById('new_voice_file').click()">
+          اسحب ملف الصوت هنا أو اضغط للاختيار (M4A / WAV / MP3 / OGG)
+          <input id="new_voice_file" type="file" accept="audio/*" style="display:none;" onchange="uploadVoiceStream(this.files[0])" />
+        </div>
+        <div id="voice_prog" class="progress-bar"><div></div></div>
       </div>
-      <div style="margin-top:8px;">
-        <input id="new_voice_transcript" placeholder="النص المنطوق داخل المقطع الصوتي (اختياري لتحسين الاستنساخ)" />
-      </div>
-      <button class="btn sec" style="margin-top:10px;" onclick="uploadVoice()">رفع وتحويل الصوت تلقائياً</button>
-    </div>
+    </details>
 
     <div class="grid2 row">
       <div>
-        <label>المدة المستهدفة (بالثواني)</label>
-        <input id="duration_sec" type="number" value="40" min="15" max="120" />
+        <label>صيغة الإخراج المطلوبة</label>
+        <select id="export_mode">
+          <option value="mp4_and_xml">فيديو MP4 نهائي (Remotion) + مشروع Premiere XML</option>
+          <option value="xml_only">مشروع Premiere Pro XML + SRT فقط (بدون رندر Remotion)</option>
+        </select>
       </div>
-      <div style="display:flex; align-items:flex-end; gap:12px;">
-        <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-          <input id="render_mp4" type="checkbox" checked style="width:auto;" />
-          تشغيل الـ Creative Agent + رندر MP4 نهائي بـ Remotion
+      <div style="display:flex; align-items:flex-end;">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin:0; color:var(--text);">
+          <input id="hitl_pause" type="checkbox" style="width:auto;" />
+          ⏸️ إيقاف للمراجعة البشرية (HITL) قبل رندر Remotion
         </label>
       </div>
     </div>
 
-    <button class="btn" onclick="startGeneration()">🚀 إنشاء الفيديو الآن</button>
-
-    <div class="row" style="margin-top:16px;">
-      <label>سجل التنفيذ الحي</label>
-      <div id="job_logs" class="logs">جاهز للتشغيل...</div>
-    </div>
-  </section>
-
-  <!-- TAB 2: BRAND ONBOARDING & MEDIA FACTORY -->
-  <section id="tab-brand" class="panel">
-    <h3 style="margin-top:0; color:var(--accent);">تأسيس براند / مؤسسة جديدة</h3>
-    <div class="grid2 row">
-      <div><label>اسم المؤسسة / البراند</label><input id="b_name" placeholder="مثال: القليوبية الآن أو شركة عقارات" /></div>
-      <div><label>معرّف إنجليزي (ID)</label><input id="b_id" placeholder="مثال: emaar_benha" /></div>
-    </div>
-    <div class="grid2 row">
-      <div><label>مجال العمل (Industry)</label><input id="b_industry" placeholder="إعلام محلي / عقارات / متجر / عيادة..." /></div>
-      <div><label>الشعار اللفظي (Tagline)</label><input id="b_tagline" placeholder="بنحكي الحكاية من قلب المكان" /></div>
-    </div>
-    <div class="grid2 row">
-      <div><label>رقم الهاتف</label><input id="b_phone" placeholder="01023300006" /></div>
-      <div><label>الموقع الإلكتروني / الحساب</label><input id="b_website" placeholder="www.example.com" /></div>
-    </div>
-    <div class="grid2 row">
-      <div><label>اللون المميز (Accent)</label><input id="b_accent" type="color" value="#f6c957" style="height:42px;" /></div>
-      <div><label>رفع الشعار (يُحوّل تلقائياً إلى PNG شفاف أبيض وداكن)</label><input id="b_logo" type="file" accept="image/*" /></div>
-    </div>
-    <div style="display:flex; gap:10px; margin-bottom:18px;">
-      <button class="btn" onclick="saveBrand()">💾 حفظ البراند وتحويل الشعار</button>
-      <button class="btn sec" onclick="generateOnboardingPack()">✨ توليد استعلامات الصور وبرومبتس Omni 1.2 Flash</button>
+    <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+      <button id="btn_start_gen" class="btn" onclick="startGeneration()">🚀 إنشاء الفيديو الآن</button>
+      <button class="btn sec" onclick="enqueueBatch()">➕ إضافة لقائمة الانتظار (<span id="queue_count">0</span>)</button>
+      <button id="btn_cancel_gen" class="btn danger" style="display:none;" onclick="cancelActiveJob()">⏹ إيقاف المهمة</button>
     </div>
 
-    <div class="box row">
-      <label>📂 إضافة صور أو فيديوهات لمكتبة البراند مباشرةً</label>
+    <!-- 5-Stage Visual Stepper -->
+    <div id="stepper_box" class="stepper" style="display:none;">
+      <div class="step" data-st="1">1. السكريبت والصوت</div>
+      <div class="step" data-st="2">2. المزامنة والترجمة</div>
+      <div class="step" data-st="3">3. المخرج والوسائط</div>
+      <div class="step" data-st="4">4. مراجعة HITL</div>
+      <div class="step" data-st="5">5. الرندر النهائي</div>
+    </div>
+
+    <!-- HITL Review Gate Panel -->
+    <div id="hitl_panel" class="box" style="display:none; border-color:var(--accent);">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <strong style="color:var(--accent);">⏸️ بوابة المراجعة البشرية (HITL) — راجع المشاهد قبل الرندر</strong>
+        <button class="btn" onclick="approveAndRender()">✅ اعتماد وبدء الرندر النهائي</button>
+      </div>
+      <div id="hitl_table_wrap"></div>
+    </div>
+
+    <!-- Output Delivery Card -->
+    <div id="output_card" class="box" style="display:none; border-color:var(--ok);">
+      <h3 style="margin:0 0 10px; color:#86efac;">✅ مخرجات المشروع جاهزة</h3>
       <div class="grid2">
         <div>
-          <input id="media_photos" type="file" accept="image/*" multiple />
-          <button class="btn sec" style="margin-top:8px;" onclick="uploadMedia('photo')">رفع الصور لمجلد البراند</button>
+          <video id="output_video_player" controls style="width:100%; max-height:420px; border-radius:10px; background:#000;"></video>
         </div>
-        <div>
-          <input id="media_videos" type="file" accept="video/*" multiple />
-          <button class="btn sec" style="margin-top:8px;" onclick="uploadMedia('video')">رفع الفيديوهات لمجلد البراند</button>
+        <div style="display:flex; flex-direction:column; gap:10px; justify-content:center;">
+          <button class="btn" onclick="openProjectFolder(currentOutputProject)">📂 فتح مجلد المشروع</button>
+          <a id="dl_mp4_btn" class="btn sec" style="text-decoration:none; justify-content:center;" download>⬇️ تحميل الفيديو النهائي (MP4)</a>
+          <a id="dl_xml_btn" class="btn sec" style="text-decoration:none; justify-content:center;" download>⬇️ تحميل مشروع Premiere XML</a>
+          <a id="dl_srt_btn" class="btn sec" style="text-decoration:none; justify-content:center;" download>⬇️ تحميل ملف الترجمة (SRT)</a>
         </div>
       </div>
     </div>
 
+    <details open class="row" style="margin-top:14px;">
+      <summary style="font-size:13px; color:var(--muted);">سجل التنفيذ الحي (<span id="stage_label_txt">جاهز</span>)</summary>
+      <div id="job_logs" class="logs" style="margin-top:8px;"><div class="line">جاهز للتشغيل...</div></div>
+    </details>
+  </section>
+
+  <!-- TAB 2: BRAND ONBOARDING & MEDIA FACTORY -->
+  <section id="tab-brand" class="panel">
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:16px;">
+      <div style="display:flex; gap:8px; align-items:center; flex:1; min-width:260px;">
+        <label style="margin:0; white-space:nowrap;">اختر براند للتعديل:</label>
+        <select id="edit_brand_select" onchange="loadBrandIntoForm(this.value)"></select>
+      </div>
+      <button class="btn sec sm" onclick="resetBrandForm()">➕ تأسيس براند جديد</button>
+    </div>
+
+    <!-- Brand Media Stats & Logo Previews -->
+    <div id="brand_stats_box" class="grid3 row">
+      <div class="box" style="margin:0; text-align:center;">
+        <div style="font-size:24px; font-weight:800; color:var(--accent);" id="st_photos">0</div>
+        <div style="font-size:12px; color:var(--muted);">صور في المكتبة</div>
+      </div>
+      <div class="box" style="margin:0; text-align:center;">
+        <div style="font-size:24px; font-weight:800; color:var(--accent);" id="st_videos">0</div>
+        <div style="font-size:12px; color:var(--muted);">فيديوهات B-Roll</div>
+      </div>
+      <div class="box" style="margin:0; text-align:center;">
+        <div style="font-size:24px; font-weight:800; color:#86efac;" id="st_indexed">0</div>
+        <div style="font-size:12px; color:var(--muted);">مفهرس بـ Embedding 2</div>
+      </div>
+    </div>
+
+    <div class="grid2 row">
+      <div><label>اسم المؤسسة / البراند</label><input id="b_name" placeholder="مثال: القليوبية الآن" /></div>
+      <div><label>معرّف إنجليزي (ID)</label><input id="b_id" class="ltr" placeholder="qalyubia_alaan" /></div>
+    </div>
+    <div class="grid2 row">
+      <div><label>مجال العمل (Industry)</label><input id="b_industry" placeholder="إعلام محلي / عقارات / متجر..." /></div>
+      <div><label>الشعار اللفظي (Tagline)</label><input id="b_tagline" placeholder="بنحكي الحكاية من قلب المكان" /></div>
+    </div>
+    <div class="grid3 row">
+      <div><label>رقم الهاتف</label><input id="b_phone" class="ltr" placeholder="01023300006" /></div>
+      <div><label>الموقع الإلكتروني</label><input id="b_website" class="ltr" placeholder="www.qalubiagate.com" /></div>
+      <div><label>اللون المميز</label><input id="b_accent" type="color" value="#f6c957" style="height:42px;" /></div>
+    </div>
+
+    <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+      <button class="btn" onclick="saveBrand()">💾 حفظ بيانات البراند</button>
+      <button class="btn sec" onclick="generateOnboardingPack()">✨ توليد استعلامات الصور وبرومبتس Omni 1.2 Flash</button>
+      <button class="btn sec" id="btn_index_media" onclick="runMediaIndexing()">🧠 فهرسة مكتبة البراند (gemini-embedding-2)</button>
+      <button class="btn sec" onclick="openBrandMediaFolder()">📂 فتح مجلد الوسائط</button>
+    </div>
+
+    <!-- Logo Upload + Checkerboard Preview -->
+    <div class="grid2 row">
+      <div class="dropzone" id="logo_dropzone" onclick="document.getElementById('b_logo_file').click()">
+        🖼️ اسحب الشعار هنا أو اضغط للرفع (تحويل تلقائي لـ PNG شفاف أبيض وداكن)
+        <input id="b_logo_file" type="file" accept="image/*" style="display:none;" onchange="uploadLogoStream(this.files[0])" />
+      </div>
+      <div class="grid2">
+        <div class="checker"><img id="prev_logo_white" alt="الشعار الأبيض الشفاف" /></div>
+        <div class="checker"><img id="prev_logo_dark" alt="الشعار الداكن الشفاف" /></div>
+      </div>
+    </div>
+
+    <!-- Streaming Media Dropzones -->
+    <div class="box row">
+      <label>📂 رفع وسائط لبراند: <strong id="active_upload_brand_lbl" style="color:var(--accent);">—</strong> (رفع Streaming مباشر بدون Base64)</label>
+      <div class="grid2">
+        <div>
+          <div class="dropzone" id="photo_dropzone" onclick="document.getElementById('media_photos').click()">
+            📷 اسحب الصور هنا أو اضغط للاختيار
+            <input id="media_photos" type="file" accept="image/*" multiple style="display:none;" onchange="uploadMediaFiles('photo', this.files)" />
+          </div>
+          <div id="photo_prog" class="progress-bar"><div></div></div>
+        </div>
+        <div>
+          <div class="dropzone" id="video_dropzone" onclick="document.getElementById('media_videos').click()">
+            🎥 اسحب فيديوهات B-Roll هنا أو اضغط للاختيار
+            <input id="media_videos" type="file" accept="video/*" multiple style="display:none;" onchange="uploadMediaFiles('video', this.files)" />
+          </div>
+          <div id="video_prog" class="progress-bar"><div></div></div>
+        </div>
+      </div>
+      <div id="media_thumbs" class="thumb-grid"></div>
+    </div>
+
+    <!-- Interactive Onboarding Pack Cards -->
     <div class="row">
-      <label>مخرجات التأسيس (استعلامات البحث وبرومبتس الفيديوهات المقترحة)</label>
-      <div id="onboarding_out" class="logs">اضغط «توليد استعلامات الصور وبرومبتس Omni 1.2 Flash» بعد إدخال بيانات المؤسسة.</div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <label style="margin:0;">✨ بطاقات التأسيس (استعلامات الصور وبرومبتس Omni 1.2 Flash)</label>
+        <button class="btn sec sm" onclick="copyAllPrompts()">📋 نسخ كل البرومبتس</button>
+      </div>
+      <div id="onboarding_cards" style="margin-top:10px; color:var(--muted); font-size:13px;">اضغط «توليد استعلامات الصور وبرومبتس Omni 1.2 Flash» لتظهر البطاقات هنا.</div>
     </div>
   </section>
 
-  <!-- TAB 3: BYOK API KEYS -->
+  <!-- TAB 3: HISTORY -->
+  <section id="tab-history" class="panel">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h3 style="margin:0; color:var(--accent);">📚 سجل المشاريع السابقة (runs/)</h3>
+      <button class="btn sec sm" onclick="loadHistory()">🔄 تحديث</button>
+    </div>
+    <div id="history_list">جاري التحميل...</div>
+  </section>
+
+  <!-- TAB 4: BYOK API KEYS -->
   <section id="tab-keys" class="panel">
-    <h3 style="margin-top:0; color:var(--accent);">إعدادات المفاتيح (BYOK — تُحفظ محلياً في .env فقط)</h3>
-    <p style="color:var(--muted); font-size:13px;">تعمل الأداة بمفاتيح المستخدم الخاصة محلياً دون أي تكلفة خوادم على المطوّر.</p>
-    <div id="keys_grid" class="grid2 row"></div>
-    <button class="btn" onclick="saveKeys()">🔐 حفظ المفاتيح محلياً</button>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+      <h3 style="margin:0; color:var(--accent);">🔐 إعدادات المفاتيح (BYOK — محلياً في .env فقط)</h3>
+      <button class="btn sec sm" onclick="testKeys()">🔌 اختبار المفاتيح الآن</button>
+    </div>
+    <p style="color:var(--muted); font-size:13px; margin-top:0;">تعمل الأداة بمفاتيحك الخاصة محلياً — صفر تكاليف خوادم على المطوّر.</p>
+    <h4 style="color:#fca5a5; margin-bottom:8px;">مفاتيح أساسية (مطلوبة للتشغيل)</h4>
+    <div id="req_keys_grid" class="grid2 row"></div>
+    <h4 style="color:#93c5fd; margin-bottom:8px;">مفاتيح اختيارية (لمضاعفة الحصص ومكتبات الصور/الصوت)</h4>
+    <div id="opt_keys_grid" class="grid2 row"></div>
+    <button class="btn" onclick="saveKeys()">💾 حفظ التعديلات في .env</button>
+    <div id="keys_test_out" class="box" style="display:none; margin-top:14px;"></div>
   </section>
 </main>
 
-<div id="toast"></div>
+<div id="toast"><span id="toast_msg"></span><button onclick="hideToast()">×</button></div>
 
 <script>
-const KEY_LABELS = {
-  GEMINI_API_KEY: "Gemini API Key #1",
-  GEMINI_API_KEY_2: "Gemini API Key #2 (تدوير تلقائي)",
-  OPENROUTER_API_KEY: "OpenRouter API Key (Fish S3 + Fallbacks)",
-  PIXABAY_API_KEY: "Pixabay API Key",
-  UNSPLASH_ACCESS_KEY: "Unsplash Access Key",
-  FREESOUND_API_KEY: "Freesound API Key"
+let STATE = { brands: [], voices: [], keys_status: {} };
+let CURRENT_JOB_ID = null;
+let CURRENT_OUTPUT_PROJECT = null;
+let CURRENT_ONBOARDING_PACK = null;
+let BATCH_QUEUE = [];
+let TOAST_TIMER = null;
+
+const PRESETS = {
+  history: "عائلة محيي الدين في كفر شكر.\nاسم كتب نفسه في تاريخ مصر.\nمن نفس البيت خرج خالد محيي الدين، وزكريا محيي الدين، وفؤاد محيي الدين، ومحمود محيي الدين.\nالقليوبية الآن، بنحكي الحكاية من قلب المكان.",
+  street: "سوق الخضار يوم الجمعة في مصر.\nزحمة يسمعها اللي بعيد قبل القريب.\nمن نفس الشارع، تلاقي صوت البياعين، وريحة النعناع البلدي، وضحكة الناس وهي بتفاصل.\nالقليوبية الآن، بنحكي الحكاية من قلب المكان.",
+  ad: "عندك مشروع أو نشاط في القليوبية؟ خلّي الناس تلاقيك بسهولة!\nمن خلال دليل القليوبية الآن، عرّف الناس بنشاطك وخدماتك ومكانك وطرق التواصل معاك.\nانضم لدليل القليوبية الآن، واتصل على 01023300006."
+};
+
+const KEY_META = {
+  GEMINI_API_KEY: { label: "Gemini API Key #1", req: true, link: "https://aistudio.google.com/apikey" },
+  OPENROUTER_API_KEY: { label: "OpenRouter API Key (Fish S3 Pro :free)", req: true, link: "https://openrouter.ai/keys" },
+  GEMINI_API_KEY_2: { label: "Gemini API Key #2 (تدوير لمضاعفة الحصة)", req: false, link: "https://aistudio.google.com/apikey" },
+  PIXABAY_API_KEY: { label: "Pixabay API Key (صور مجانية)", req: false, link: "https://pixabay.com/api/docs/" },
+  UNSPLASH_ACCESS_KEY: { label: "Unsplash Access Key (صور عالية الدقة)", req: false, link: "https://unsplash.com/developers" },
+  FREESOUND_API_KEY: { label: "Freesound API Key (مكتبة BGM/SFX)", req: false, link: "https://freesound.org/apiv2/apply/" }
 };
 
 function showToast(msg, isErr = false) {
+  clearTimeout(TOAST_TIMER);
   const t = document.getElementById("toast");
-  t.textContent = msg;
+  document.getElementById("toast_msg").textContent = msg;
   t.className = isErr ? "err" : "";
-  t.style.display = "block";
-  setTimeout(() => { t.style.display = "none"; }, 5000);
+  t.style.display = "flex";
+  if (!isErr) TOAST_TIMER = setTimeout(hideToast, 5500);
 }
+function hideToast() { document.getElementById("toast").style.display = "none"; }
 
 function openTab(id, btn) {
   document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
   document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
   document.getElementById("tab-" + id).classList.add("active");
-  btn.classList.add("active");
+  if (btn) btn.classList.add("active");
+}
+function jumpToKeys() {
+  const btn = document.querySelectorAll(".tab")[3];
+  openTab("keys", btn);
 }
 
-const fileToB64 = (file) => new Promise((res, rej) => {
-  const r = new FileReader();
-  r.onload = () => res(r.result.split(",")[1]);
-  r.onerror = rej;
-  r.readAsDataURL(file);
-});
+async function apiJson(url, opts = {}) {
+  const res = await fetch(url, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+function loadPreset(k) {
+  document.getElementById("script_text").value = PRESETS[k] || "";
+  updateScriptStats();
+}
+
+function updateScriptStats() {
+  const txt = document.getElementById("script_text").value.trim();
+  const words = txt ? txt.split(/\s+/).length : 0;
+  const est = Math.round(words / 2.2);
+  const target = parseInt(document.getElementById("duration_sec").value || "40", 10);
+  document.querySelector("#script_stats span:first-child").textContent = `${words} كلمة | المدة المقدّرة للنطق: ~${est} ثانية`;
+  const w = document.getElementById("duration_warn");
+  if (words > 0 && est > target + 8) {
+    w.textContent = `⚠️ النص أطول من المدة المستهدفة (${target}s)`;
+    w.style.color = "#f59e0b";
+  } else {
+    w.textContent = "";
+  }
+}
+
+function toggleVoiceControls() {
+  const skip = document.getElementById("tts_mode").value === "skip";
+  document.getElementById("voice_select_wrap").style.opacity = skip ? "0.4" : "1";
+  document.getElementById("voice_select").disabled = skip;
+  document.getElementById("add_voice_details").style.display = skip ? "none" : "block";
+}
+
+function updateVoicePreview() {
+  const sel = document.getElementById("voice_select");
+  const v = STATE.voices.find(x => x.path === sel.value);
+  const b = document.getElementById("voice_txt_badge");
+  if (v) {
+    b.textContent = v.has_transcript === "True" ? "✓ مرفق نص استنساخ" : "بدون نص مرجعي";
+    b.className = "chip " + (v.has_transcript === "True" ? "ok" : "");
+  }
+}
+
+function playVoiceSample() {
+  const sel = document.getElementById("voice_select");
+  const v = STATE.voices.find(x => x.path === sel.value);
+  if (!v || !v.rel_path) return showToast("لا يوجد ملف معاينة لهذا الصوت.", true);
+  const a = document.getElementById("voice_audio_preview");
+  a.src = "/api/file?path=" + encodeURIComponent(v.rel_path);
+  a.play().catch(() => showToast("تعذر تشغيل المعاينة.", true));
+}
+
+async function refreshHealth() {
+  try {
+    const h = await apiJson("/api/health");
+    const chips = [
+      `<span class="chip ${h.ffmpeg ? 'ok' : 'no'}">${h.ffmpeg ? '✓' : '✗'} FFmpeg</span>`,
+      `<span class="chip ${h.remotion_installed ? 'ok' : 'no'}">${h.remotion_installed ? '✓' : '✗'} Remotion 4</span>`,
+      `<span class="chip ${h.required_keys.GEMINI_API_KEY ? 'ok' : 'no'}">${h.required_keys.GEMINI_API_KEY ? '✓' : '✗'} Gemini Key</span>`,
+      `<span class="chip ${h.required_keys.OPENROUTER_API_KEY ? 'ok' : 'no'}">${h.required_keys.OPENROUTER_API_KEY ? '✓' : '✗'} OpenRouter Key</span>`
+    ];
+    document.getElementById("health_chips").innerHTML = chips.join("");
+    const pill = document.getElementById("health_pill");
+    pill.className = "health-pill " + (h.ready ? "" : "warn");
+    document.getElementById("health_fix_btn").style.display = h.ready ? "none" : "inline-flex";
+  } catch (e) {
+    showToast("تعذر الاتصال بالخادم المحلي.", true);
+  }
+}
 
 async function refreshState() {
-  const res = await fetch("/api/state");
-  const st = await res.json();
-  const bs = document.getElementById("brand_select");
-  bs.innerHTML = st.brands.map(b => `<option value="${b.brand_id}">${b.brand_name} (${b.brand_id})</option>`).join("");
-  const vs = document.getElementById("voice_select");
-  vs.innerHTML = st.voices.map(v => `<option value="${v.path}">${v.label}</option>`).join("");
-  const kg = document.getElementById("keys_grid");
-  kg.innerHTML = Object.entries(KEY_LABELS).map(([k, lbl]) => `
-    <div>
-      <label>${lbl} <span class="badge ${st.keys_status[k] ? 'ok' : 'no'}">${st.keys_status[k] ? 'مفعّل' : 'غير مضاف'}</span></label>
-      <input id="key_${k}" type="password" placeholder="اتركه فارغاً للإبقاء على الحالي..." />
-    </div>
-  `).join("");
+  try {
+    STATE = await apiJson("/api/state");
+    const bs = document.getElementById("brand_select");
+    const ebs = document.getElementById("edit_brand_select");
+    const opts = STATE.brands.map(b => `<option value="${b.brand_id}">${b.brand_name} (${b.brand_id})</option>`).join("");
+    bs.innerHTML = opts;
+    ebs.innerHTML = opts;
+    if (STATE.brands.length) loadBrandIntoForm(ebs.value);
+
+    const vs = document.getElementById("voice_select");
+    vs.innerHTML = STATE.voices.map(v => `<option value="${v.path}">${v.label}</option>`).join("");
+    updateVoicePreview();
+
+    renderKeysGrid();
+  } catch (e) {
+    showToast(e.message, true);
+  }
 }
 
-async function uploadVoice() {
-  const f = document.getElementById("new_voice_file").files[0];
-  if (!f) return showToast("اختر ملف صوتي أولاً.", true);
-  showToast("جاري تحويل وتوحيد الصوت...");
-  const b64 = await fileToB64(f);
-  const res = await fetch("/api/voices/upload", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      filename: f.name,
-      voice_name: document.getElementById("new_voice_name").value,
-      transcript: document.getElementById("new_voice_transcript").value,
-      file_b64: b64
-    })
+function renderKeysGrid() {
+  const renderCard = (k, m) => {
+    const ok = STATE.keys_status[k];
+    return `<div class="card-item">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <label style="margin:0;">${m.label} <span class="chip ${ok ? 'ok' : 'no'}">${ok ? 'مفعّل' : 'غير مضاف'}</span></label>
+        <a href="${m.link}" target="_blank" style="font-size:11px; color:#60a5fa;">استخراج المفتاح ↗</a>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <input id="key_${k}" class="ltr" type="password" placeholder="اتركه فارغاً للإبقاء على الحالي..." />
+        <button class="btn sec sm" onclick="toggleKeyVis('key_${k}')">👁️</button>
+        ${ok ? `<button class="btn danger sm" title="حذف المفتاح" onclick="deleteKey('${k}')">🗑️</button>` : ""}
+      </div>
+    </div>`;
+  };
+  document.getElementById("req_keys_grid").innerHTML = Object.entries(KEY_META).filter(([,m]) => m.req).map(([k,m]) => renderCard(k,m)).join("");
+  document.getElementById("opt_keys_grid").innerHTML = Object.entries(KEY_META).filter(([,m]) => !m.req).map(([k,m]) => renderCard(k,m)).join("");
+}
+
+function toggleKeyVis(id) {
+  const inp = document.getElementById(id);
+  inp.type = inp.type === "password" ? "text" : "password";
+}
+
+async function deleteKey(k) {
+  try {
+    const out = await apiJson("/api/keys", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keys: {}, delete_keys: [k] })
+    });
+    showToast(out.notice_ar);
+    refreshState(); refreshHealth();
+  } catch (e) { showToast(e.message, true); }
+}
+
+async function saveKeys() {
+  const keys = {};
+  for (const k of Object.keys(KEY_META)) {
+    const v = document.getElementById("key_" + k).value.trim();
+    if (v) keys[k] = v;
+  }
+  try {
+    const out = await apiJson("/api/keys", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keys })
+    });
+    showToast(out.notice_ar);
+    refreshState(); refreshHealth();
+  } catch (e) { showToast(e.message, true); }
+}
+
+async function testKeys() {
+  showToast("جاري اختبار المفاتيح...");
+  try {
+    const out = await apiJson("/api/keys/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const box = document.getElementById("keys_test_out");
+    box.style.display = "block";
+    box.innerHTML = Object.entries(out.results).map(([k, v]) => `<div><strong>${k}:</strong> ${v}</div>`).join("");
+  } catch (e) { showToast(e.message, true); }
+}
+
+function loadBrandIntoForm(bid) {
+  const b = STATE.brands.find(x => x.brand_id === bid);
+  if (!b) return;
+  document.getElementById("b_id").value = b.brand_id || "";
+  document.getElementById("b_name").value = b.brand_name || "";
+  document.getElementById("b_industry").value = b.industry || "";
+  document.getElementById("b_tagline").value = (b.brand_positioning || {}).tagline_primary || "";
+  document.getElementById("b_phone").value = b.phone || "";
+  document.getElementById("b_website").value = b.website || "";
+  document.getElementById("b_accent").value = b.accent_color || "#f6c957";
+  document.getElementById("active_upload_brand_lbl").textContent = `${b.brand_name} (${b.brand_id})`;
+
+  const st = b.stats || {};
+  document.getElementById("st_photos").textContent = st.photos_count || 0;
+  document.getElementById("st_videos").textContent = st.videos_count || 0;
+  document.getElementById("st_indexed").textContent = st.indexed_count || 0;
+
+  const lw = document.getElementById("prev_logo_white");
+  const ld = document.getElementById("prev_logo_dark");
+  const basePrefix = b.brand_id === "qalyubia_alaan" ? "assets_library/brand/" : `brands/${b.brand_id}/brand/`;
+  lw.src = st.has_logo_white ? `/api/file?path=${encodeURIComponent(basePrefix + "logo_white_transparent.png")}&t=${Date.now()}` : "";
+  ld.src = st.has_logo_dark ? `/api/file?path=${encodeURIComponent(basePrefix + "logo_dark_transparent.png")}&t=${Date.now()}` : "";
+
+  // Render thumbnails browser
+  const thumbs = (st.photos_sample || []).map(p => `
+    <div class="thumb">
+      <button class="del" onclick="deleteBrandMedia('${p}')">×</button>
+      <img src="/api/file?path=${encodeURIComponent(p)}" loading="lazy" />
+      <div class="cap">${p.split("/").pop()}</div>
+    </div>`).join("");
+  document.getElementById("media_thumbs").innerHTML = thumbs;
+
+  if (st.onboarding_pack) renderOnboardingCards(st.onboarding_pack);
+  else document.getElementById("onboarding_cards").innerHTML = "لا توجد خطة تأسيس محفوظة لهذا البراند بعد.";
+}
+
+function resetBrandForm() {
+  ["b_id","b_name","b_industry","b_tagline","b_phone","b_website"].forEach(id => document.getElementById(id).value = "");
+  document.getElementById("active_upload_brand_lbl").textContent = "براند جديد (احفظ أولاً)";
+  document.getElementById("media_thumbs").innerHTML = "";
+  showToast("أدخل بيانات البراند الجديد ثم اضغط «حفظ بيانات البراند».");
+}
+
+function uploadRawFile(file, headers, progBarId) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/upload-raw");
+    for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
+    const bar = progBarId ? document.getElementById(progBarId) : null;
+    if (bar) { bar.style.display = "block"; bar.firstElementChild.style.width = "5%"; }
+    xhr.upload.onprogress = (e) => {
+      if (bar && e.lengthComputable) bar.firstElementChild.style.width = Math.round((e.loaded / e.total) * 100) + "%";
+    };
+    xhr.onload = () => {
+      if (bar) setTimeout(() => { bar.style.display = "none"; }, 800);
+      try {
+        const res = JSON.parse(xhr.responseText);
+        if (xhr.status >= 200 && xhr.status < 300) resolve(res);
+        else reject(new Error(res.error || `HTTP ${xhr.status}`));
+      } catch { reject(new Error("Invalid server response")); }
+    };
+    xhr.onerror = () => reject(new Error("Network error during upload"));
+    xhr.send(file);
   });
-  const out = await res.json();
-  if (out.ok) { showToast(out.notice_ar); refreshState(); }
-  else showToast(out.error || "فشل الرفع", true);
+}
+
+async function uploadVoiceStream(file) {
+  if (!file) return;
+  showToast("جاري رفع وتحويل الصوت تلقائياً...");
+  try {
+    const res = await uploadRawFile(file, {
+      "X-Upload-Kind": "voice",
+      "X-Filename": encodeURIComponent(file.name),
+      "X-Voice-Name": encodeURIComponent(document.getElementById("new_voice_name").value || file.name.replace(/\.[^.]+$/, "")),
+      "X-Voice-Transcript": encodeURIComponent(document.getElementById("new_voice_transcript").value || "")
+    }, "voice_prog");
+    showToast(res.notice_ar);
+    refreshState();
+  } catch (e) { showToast(e.message, true); }
+}
+
+async function uploadLogoStream(file) {
+  if (!file) return;
+  const bid = document.getElementById("b_id").value.trim();
+  if (!bid) return showToast("أدخل معرّف البراند (ID) واحفظه أولاً قبل رفع الشعار.", true);
+  try {
+    const res = await uploadRawFile(file, {
+      "X-Upload-Kind": "logo",
+      "X-Brand-Id": bid,
+      "X-Filename": encodeURIComponent(file.name)
+    });
+    showToast(res.notice_ar);
+    refreshState();
+  } catch (e) { showToast(e.message, true); }
+}
+
+async function uploadMediaFiles(kind, files) {
+  const bid = document.getElementById("b_id").value.trim();
+  if (!bid) return showToast("اختر براند أو أدخل معرّف البراند أولاً!", true);
+  let okCount = 0;
+  for (const f of files) {
+    try {
+      await uploadRawFile(f, {
+        "X-Upload-Kind": kind,
+        "X-Brand-Id": bid,
+        "X-Filename": encodeURIComponent(f.name)
+      }, kind === "video" ? "video_prog" : "photo_prog");
+      okCount++;
+    } catch (e) { showToast(`فشل رفع ${f.name}: ${e.message}`, true); }
+  }
+  if (okCount) {
+    showToast(`تم رفع ${okCount} ملف بنجاح إلى مكتبة براند «${bid}»!`);
+    refreshState();
+  }
+}
+
+async function deleteBrandMedia(relPath) {
+  try {
+    const out = await apiJson("/api/brands/delete-media", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rel_path: relPath })
+    });
+    showToast(out.notice_ar);
+    refreshState();
+  } catch (e) { showToast(e.message, true); }
 }
 
 async function saveBrand() {
-  const f = document.getElementById("b_logo").files[0];
   const payload = {
     brand_name: document.getElementById("b_name").value,
     brand_id: document.getElementById("b_id").value,
@@ -240,96 +676,286 @@ async function saveBrand() {
     website: document.getElementById("b_website").value,
     accent_color: document.getElementById("b_accent").value
   };
-  if (f) { payload.logo_filename = f.name; payload.logo_b64 = await fileToB64(f); }
-  const res = await fetch("/api/brands/save", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
-  });
-  const out = await res.json();
-  if (out.ok) { showToast(out.notice_ar); refreshState(); }
-  else showToast(out.error || "خطأ", true);
+  try {
+    const out = await apiJson("/api/brands/save", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+    });
+    showToast(out.notice_ar);
+    await refreshState();
+    document.getElementById("edit_brand_select").value = out.brand.brand_id;
+    loadBrandIntoForm(out.brand.brand_id);
+  } catch (e) { showToast(e.message, true); }
+}
+
+async function runMediaIndexing() {
+  const btn = document.getElementById("btn_index_media");
+  btn.disabled = true;
+  showToast("جاري فهرسة المكتبة عبر gemini-embedding-2...");
+  try {
+    const out = await apiJson("/api/brands/index-media", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    showToast(out.notice_ar);
+    refreshState();
+  } catch (e) { showToast(e.message, true); }
+  finally { btn.disabled = false; }
+}
+
+function renderOnboardingCards(pack) {
+  CURRENT_ONBOARDING_PACK = pack;
+  const qHtml = (pack.photo_search_queries || []).map(q => `
+    <div class="card-item" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+      <div><strong>${q.category}</strong> — <span dir="ltr">${q.query_en}</span> <span style="color:var(--muted);">(${q.query_ar})</span></div>
+      <button class="btn sec sm" onclick="copyTxt(${JSON.stringify(q.query_en)})">📋 نسخ</button>
+    </div>`).join("");
+  const pHtml = (pack.omni_video_prompts || []).map((p, i) => `
+    <div class="card-item">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <strong style="color:var(--accent);">${i+1}. ${p.title_ar} (${p.category})</strong>
+        <button class="btn sec sm" onclick="copyTxt(${JSON.stringify(p.prompt)})">📋 نسخ البرومبت</button>
+      </div>
+      <div style="font-size:12px; color:#cbd5e1; direction:ltr; text-align:left;">${p.prompt}</div>
+    </div>`).join("");
+  document.getElementById("onboarding_cards").innerHTML = `
+    <p>${pack.brand_summary_ar || ""}</p>
+    <h4>استعلامات الصور (${(pack.photo_search_queries||[]).length})</h4>${qHtml}
+    <h4>برومبتس Omni 1.2 Flash (${(pack.omni_video_prompts||[]).length})</h4>${pHtml}`;
+}
+
+function copyTxt(t) { navigator.clipboard.writeText(t).then(() => showToast("تم النسخ للحافظة!")); }
+function copyAllPrompts() {
+  if (!CURRENT_ONBOARDING_PACK) return showToast("لا توجد برومبتس لنسخها بعد.", true);
+  const all = (CURRENT_ONBOARDING_PACK.omni_video_prompts || []).map(p => p.prompt).join("\n\n");
+  copyTxt(all);
 }
 
 async function generateOnboardingPack() {
-  document.getElementById("onboarding_out").textContent = "جاري توليد خطة البحث والبرومبتس...";
-  const payload = {
-    brand_profile: {
-      brand_id: document.getElementById("b_id").value || "custom_brand",
-      brand_name: document.getElementById("b_name").value || "مؤسسة جديدة",
-      industry: document.getElementById("b_industry").value || "خدمات عامة",
-      tagline: document.getElementById("b_tagline").value || ""
-    }
+  showToast("جاري توليد خطة التأسيس والبرومبتس...");
+  try {
+    const out = await apiJson("/api/brands/onboarding-pack", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        brand_profile: {
+          brand_id: document.getElementById("b_id").value || "custom_brand",
+          brand_name: document.getElementById("b_name").value || "مؤسسة جديدة",
+          industry: document.getElementById("b_industry").value || "خدمات",
+          tagline: document.getElementById("b_tagline").value || ""
+        }
+      })
+    });
+    renderOnboardingCards(out.pack);
+    showToast("تم توليد بطاقات البحث وبرومبتس Omni 1.2 Flash بنجاح!");
+  } catch (e) { showToast(e.message, true); }
+}
+
+function collectJobPayload() {
+  return {
+    script_text: document.getElementById("script_text").value.trim(),
+    project_name: document.getElementById("project_name").value.trim(),
+    brand_id: document.getElementById("brand_select").value,
+    tts_mode: document.getElementById("tts_mode").value,
+    voice_path: document.getElementById("voice_select").value,
+    duration: document.getElementById("duration_sec").value,
+    bgm_mood: document.getElementById("bgm_mood").value,
+    export_mode: document.getElementById("export_mode").value,
+    hitl_pause: document.getElementById("hitl_pause").checked
   };
-  const res = await fetch("/api/brands/onboarding-pack", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+}
+
+function enqueueBatch() {
+  const p = collectJobPayload();
+  if (!p.script_text) return showToast("أدخل نص السكريبت أولاً.", true);
+  BATCH_QUEUE.push(p);
+  document.getElementById("queue_count").textContent = BATCH_QUEUE.length;
+  showToast(`تمت الإضافة لقائمة الانتظار (${BATCH_QUEUE.length} مشاريع).`);
+}
+
+function updateStepper(stage, status) {
+  document.getElementById("stepper_box").style.display = "grid";
+  document.querySelectorAll(".step").forEach(el => {
+    const n = parseInt(el.dataset.st, 10);
+    el.className = "step" + (status === "done" || n < stage ? " done" : n === stage ? " active" : "");
   });
-  const out = await res.json();
-  if (out.ok) {
-    document.getElementById("onboarding_out").textContent = JSON.stringify(out.pack, null, 2);
-    showToast("تم توليد استعلامات الصور وبرومبتس Omni 1.2 Flash بنجاح!");
+}
+
+async function startGeneration(overridePayload = null) {
+  const payload = overridePayload || collectJobPayload();
+  if (!payload.script_text) return showToast("أدخل نص السكريبت أولاً!", true);
+  document.getElementById("output_card").style.display = "none";
+  document.getElementById("hitl_panel").style.display = "none";
+
+  try {
+    const out = await apiJson("/api/generate", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+    });
+    CURRENT_JOB_ID = out.job_id;
+    document.getElementById("btn_start_gen").disabled = true;
+    document.getElementById("btn_cancel_gen").style.display = "inline-flex";
+    showToast("بدأ تنفيذ المشروع...");
+    pollJob(out.job_id);
+  } catch (e) { showToast(e.message, true); }
+}
+
+function pollJob(jid) {
+  const timer = setInterval(async () => {
+    try {
+      const j = await apiJson("/api/jobs/" + jid);
+      document.getElementById("stage_label_txt").textContent = j.stage_label || j.status;
+      updateStepper(j.stage || 1, j.status);
+      const logsEl = document.getElementById("job_logs");
+      logsEl.innerHTML = (j.logs || []).map(l => `<div class="line">${l.replace(/</g,"&lt;")}</div>`).join("");
+      logsEl.scrollTop = logsEl.scrollHeight;
+
+      if (j.status === "awaiting_review") {
+        clearInterval(timer);
+        renderHitlTable(j);
+        showToast("⏸️ المهمة بانتظار مراجعتك قبل الرندر النهائي.");
+      } else if (j.status !== "running") {
+        clearInterval(timer);
+        document.getElementById("btn_start_gen").disabled = false;
+        document.getElementById("btn_cancel_gen").style.display = "none";
+        if (j.status === "done") {
+          showOutputCard(j);
+          showToast("✅ اكتمل إنتاج الفيديو بنجاح!");
+          if (BATCH_QUEUE.length) {
+            const nextP = BATCH_QUEUE.shift();
+            document.getElementById("queue_count").textContent = BATCH_QUEUE.length;
+            startGeneration(nextP);
+          }
+        } else {
+          showToast(j.error || "توقفت المهمة.", true);
+        }
+      }
+    } catch (e) { clearInterval(timer); }
+  }, 1500);
+}
+
+function renderHitlTable(j) {
+  const rows = (j.review_scenes || []).map(s => `
+    <tr>
+      <td>${s.scene_id}</td>
+      <td>${s.narration_text}</td>
+      <td><code>${s.media_type}</code> — ${(s.media_file || "Outro").split("/").pop()}</td>
+      <td><code>${s.layout || "default"}</code></td>
+      <td dir="ltr">${s.start_sec}s → ${s.end_sec}s</td>
+    </tr>`).join("");
+  document.getElementById("hitl_table_wrap").innerHTML = `
+    <table><thead><tr><th>#</th><th>النص</th><th>الوسيط المختار</th><th>القالب</th><th>التوقيت</th></tr></thead><tbody>${rows}</tbody></table>`;
+  document.getElementById("hitl_panel").style.display = "block";
+}
+
+async function approveAndRender() {
+  if (!CURRENT_JOB_ID) return;
+  document.getElementById("hitl_panel").style.display = "none";
+  try {
+    await apiJson(`/api/jobs/${CURRENT_JOB_ID}/continue-render`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    showToast("🎞️ بدأ الرندر النهائي بـ Remotion...");
+    pollJob(CURRENT_JOB_ID);
+  } catch (e) { showToast(e.message, true); }
+}
+
+async function cancelActiveJob() {
+  if (!CURRENT_JOB_ID) return;
+  try {
+    const out = await apiJson(`/api/jobs/${CURRENT_JOB_ID}/cancel`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    showToast(out.notice_ar);
+  } catch (e) { showToast(e.message, true); }
+}
+
+function showOutputCard(j) {
+  CURRENT_OUTPUT_PROJECT = j.project;
+  document.getElementById("output_card").style.display = "block";
+  const vp = document.getElementById("output_video_player");
+  if (j.mp4_rel) {
+    vp.src = "/api/file?path=" + encodeURIComponent(j.mp4_rel) + "&t=" + Date.now();
+    vp.style.display = "block";
+    document.getElementById("dl_mp4_btn").href = "/api/file?path=" + encodeURIComponent(j.mp4_rel) + "&download=1";
+    document.getElementById("dl_mp4_btn").style.display = "inline-flex";
   } else {
-    showToast(out.error || "خطأ", true);
+    vp.style.display = "none";
+    document.getElementById("dl_mp4_btn").style.display = "none";
   }
+  const xb = document.getElementById("dl_xml_btn");
+  xb.style.display = j.xml_rel ? "inline-flex" : "none";
+  if (j.xml_rel) xb.href = "/api/file?path=" + encodeURIComponent(j.xml_rel) + "&download=1";
+  const sb = document.getElementById("dl_srt_btn");
+  sb.style.display = j.srt_rel ? "inline-flex" : "none";
+  if (j.srt_rel) sb.href = "/api/file?path=" + encodeURIComponent(j.srt_rel) + "&download=1";
 }
 
-async function uploadMedia(kind) {
-  const inp = document.getElementById(kind === "video" ? "media_videos" : "media_photos");
-  if (!inp.files.length) return showToast("اختر ملفات أولاً.", true);
-  const files = [];
-  for (const f of inp.files) files.push({ filename: f.name, file_b64: await fileToB64(f) });
-  const res = await fetch("/api/brands/upload-media", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ brand_id: document.getElementById("b_id").value || "qalyubia_alaan", kind, files })
-  });
-  const out = await res.json();
-  if (out.ok) showToast(out.notice_ar);
-  else showToast(out.error || "خطأ", true);
+async function openProjectFolder(proj) {
+  try {
+    const out = await apiJson("/api/open-folder", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rel_path: `runs/${proj}` })
+    });
+    showToast(out.notice_ar);
+  } catch (e) { showToast(e.message, true); }
 }
 
-async function saveKeys() {
-  const keys = {};
-  for (const k of Object.keys(KEY_LABELS)) {
-    const val = document.getElementById("key_" + k).value.trim();
-    if (val) keys[k] = val;
-  }
-  const res = await fetch("/api/keys", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keys })
-  });
-  const out = await res.json();
-  if (out.ok) { showToast(out.notice_ar); refreshState(); }
-  else showToast(out.error || "خطأ", true);
+async function openBrandMediaFolder() {
+  const bid = document.getElementById("b_id").value.trim() || "qalyubia_alaan";
+  try {
+    const out = await apiJson("/api/open-folder", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rel_path: `brands/${bid}/media` })
+    });
+    showToast(out.notice_ar);
+  } catch (e) { showToast(e.message, true); }
 }
 
-async function startGeneration() {
-  const script_text = document.getElementById("script_text").value.trim();
-  if (!script_text) return showToast("أدخل نص السكريبت أولاً!", true);
-  const res = await fetch("/api/generate", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      script_text,
-      project_name: document.getElementById("project_name").value,
-      brand_id: document.getElementById("brand_select").value,
-      tts_mode: document.getElementById("tts_mode").value,
-      voice_path: document.getElementById("voice_select").value,
-      duration: document.getElementById("duration_sec").value,
-      render_mp4: document.getElementById("render_mp4").checked
-    })
-  });
-  const out = await res.json();
-  if (!out.ok) return showToast(out.error || "خطأ", true);
-  showToast("بدأ توليد الفيديو...");
-  const poll = setInterval(async () => {
-    const jr = await fetch("/api/jobs/" + out.job_id);
-    const j = await jr.json();
-    document.getElementById("job_logs").textContent = (j.logs || []).join("\n");
-    if (j.status !== "running") {
-      clearInterval(poll);
-      showToast(j.status === "done" ? "✅ تم إنتاج الفيديو بنجاح!" : "❌ فشل التنفيذ", j.status !== "done");
+async function loadHistory() {
+  try {
+    const out = await apiJson("/api/runs");
+    if (!out.runs.length) {
+      document.getElementById("history_list").innerHTML = "<p style='color:var(--muted)'>لا توجد مشاريع سابقة بعد.</p>";
+      return;
     }
-  }, 2000);
+    document.getElementById("history_list").innerHTML = out.runs.map(r => `
+      <div class="card-item">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div>
+            <strong style="color:var(--accent);">${r.project}</strong>
+            <span class="chip ${r.mp4_rel ? 'ok' : ''}">${r.mp4_rel ? 'MP4 جاهز' : 'Rough Cut'}</span>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn sec sm" onclick="reloadInStudio(${JSON.stringify(r.script_text)}, ${JSON.stringify(r.project)})">🔄 فتح في الاستوديو</button>
+            <button class="btn sec sm" onclick="openProjectFolder(${JSON.stringify(r.project)})">📂 المجلد</button>
+            ${r.mp4_rel ? `<a class="btn sm" style="text-decoration:none;" href="/api/file?path=${encodeURIComponent(r.mp4_rel)}&download=1" download>⬇️ MP4</a>` : ""}
+            ${r.xml_rel ? `<a class="btn sec sm" style="text-decoration:none;" href="/api/file?path=${encodeURIComponent(r.xml_rel)}&download=1" download>⬇️ XML</a>` : ""}
+          </div>
+        </div>
+        <p style="font-size:13px; color:var(--muted); margin:8px 0 0;">${r.script_snippet || "—"}</p>
+      </div>`).join("");
+  } catch (e) { showToast(e.message, true); }
 }
 
+function reloadInStudio(txt, proj) {
+  document.getElementById("script_text").value = txt;
+  document.getElementById("project_name").value = proj;
+  updateScriptStats();
+  openTab("studio", document.querySelectorAll(".tab")[0]);
+  showToast(`تم تحميل سكريبت «${proj}» في الاستوديو.`);
+}
+
+async function shutdownServer() {
+  try {
+    await apiJson("/api/shutdown", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    document.body.innerHTML = "<div style='padding:60px;text-align:center;color:#f6c957;font-family:Cairo,sans-serif;'><h2>تم إغلاق خادم الاستوديو بأمان ✅</h2><p style='color:#94a3b8'>يمكنك إغلاق هذه النافذة الآن.</p></div>";
+  } catch {}
+}
+
+// Wire Drag & Drop zones
+function bindDrop(id, handler) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener("dragover", e => { e.preventDefault(); el.classList.add("drag"); });
+  el.addEventListener("dragleave", () => el.classList.remove("drag"));
+  el.addEventListener("drop", e => { e.preventDefault(); el.classList.remove("drag"); if (e.dataTransfer.files.length) handler(e.dataTransfer.files); });
+}
+bindDrop("voice_dropzone", files => uploadVoiceStream(files[0]));
+bindDrop("logo_dropzone", files => uploadLogoStream(files[0]));
+bindDrop("photo_dropzone", files => uploadMediaFiles("photo", files));
+bindDrop("video_dropzone", files => uploadMediaFiles("video", files));
+
+refreshHealth();
 refreshState();
 </script>
 </body>

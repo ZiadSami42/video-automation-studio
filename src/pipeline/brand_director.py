@@ -120,8 +120,12 @@ def route_script_with_decision_2(client: GeminiClient, script_text: str) -> dict
     return {"pillar_id": "street_and_people", "pillar_confidence": 0.0, "needs_strict_fact_check": 0.5}
 
 
-def direct_and_export_project(project: str) -> Path:
-    """Run full Brand Director pipeline: Decision 2 Router -> Embedding 2 Retrieval -> 4-Stem Mastering -> Remotion Props."""
+def direct_and_export_project(
+    project: str,
+    brand_id: str = "qalyubia_alaan",
+    bgm_mood_override: str = "auto",
+) -> Path:
+    """Run full Brand Director pipeline: Decision 2 Router -> Creative Agent -> Embedding 2 -> 4-Stem Mastering -> Remotion Props."""
     load_dotenv(ROOT_DIR / ".env")
     run_dir = ROOT_DIR / "runs" / project
     studio_dir = ROOT_DIR / "remotion-studio"
@@ -130,11 +134,15 @@ def direct_and_export_project(project: str) -> Path:
     public_proj.mkdir(parents=True, exist_ok=True)
     public_brand.mkdir(parents=True, exist_ok=True)
 
-    # Copy official transparent brand assets into Remotion public/brand/
-    brand_profile = json.loads(
-        (ROOT_DIR / "assets_library" / "brand" / "brand_profile.json").read_text(encoding="utf-8")
-    )
-    brand_src_dir = ROOT_DIR / "assets_library" / "brand"
+    # Resolve selected brand profile & assets (falls back cleanly to shared assets_library/brand for social icons)
+    brand_root = ROOT_DIR / "brands" / brand_id
+    brand_profile_path = brand_root / "brand_profile.json"
+    if not brand_profile_path.exists():
+        brand_profile_path = ROOT_DIR / "assets_library" / "brand" / "brand_profile.json"
+    brand_profile = json.loads(brand_profile_path.read_text(encoding="utf-8"))
+
+    brand_specific_dir = brand_root / "brand"
+    shared_brand_dir = ROOT_DIR / "assets_library" / "brand"
     for fname in (
         "logo_white_transparent.png",
         "logo_dark_transparent.png",
@@ -144,7 +152,7 @@ def direct_and_export_project(project: str) -> Path:
         "youtube.png",
         "ring-phone.png",
     ):
-        src_f = brand_src_dir / fname
+        src_f = (brand_specific_dir / fname) if (brand_specific_dir / fname).exists() else (shared_brand_dir / fname)
         if src_f.exists():
             shutil.copy2(src_f, public_brand / fname)
 
@@ -204,7 +212,14 @@ def direct_and_export_project(project: str) -> Path:
         (ROOT_DIR / "assets_library" / "audio" / "catalog.json").read_text(encoding="utf-8")
     )
     bgm_rel = None
-    bgm_entry = (audio_catalog.get("bgm") or {}).get(style["bgm_id"])
+    mood_map = {
+        "historical_warm": "historical_piano",
+        "daily_life_warm": "daily_life_warm",
+        "news_calm": "calm_news_bed",
+        "inspiring": "inspiring_documentary",
+    }
+    chosen_bgm_id = None if bgm_mood_override == "none" else mood_map.get(bgm_mood_override, style["bgm_id"])
+    bgm_entry = (audio_catalog.get("bgm") or {}).get(chosen_bgm_id) if chosen_bgm_id else None
     if bgm_entry:
         bgm_src = ROOT_DIR / "assets_library" / "audio" / bgm_entry["file"]
         if bgm_src.exists():
@@ -393,5 +408,10 @@ def direct_and_export_project(project: str) -> Path:
 
 
 if __name__ == "__main__":
-    proj = sys.argv[1] if len(sys.argv) > 1 else "friday_market_active"
-    direct_and_export_project(proj)
+    import argparse
+    ap = argparse.ArgumentParser(description="Run Brand Director Agent for a project")
+    ap.add_argument("project", nargs="?", default="friday_market_active")
+    ap.add_argument("--brand", default="qalyubia_alaan")
+    ap.add_argument("--bgm-mood", default="auto")
+    ns = ap.parse_args()
+    direct_and_export_project(ns.project, brand_id=ns.brand, bgm_mood_override=ns.bgm_mood)

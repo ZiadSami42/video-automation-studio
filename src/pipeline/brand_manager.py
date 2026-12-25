@@ -209,6 +209,56 @@ def ensure_default_brand_migrated() -> Path:
     return bdir
 
 
+def get_brand_stats(brand_id: str) -> dict[str, Any]:
+    """Return photo/video counts, logo status, and saved onboarding pack for a brand."""
+    bdir = BRANDS_DIR / brand_id
+    photos_dir = bdir / "media" / "photos"
+    videos_dir = bdir / "media" / "videos"
+    brand_dir = bdir / "brand"
+
+    # For qalyubia_alaan, also include shared assets_library/media counts if brand media dir is empty
+    photos = list(photos_dir.rglob("*.[jp][pn]g")) if photos_dir.exists() else []
+    videos = list(videos_dir.rglob("*.mp4")) if videos_dir.exists() else []
+    if brand_id == "qalyubia_alaan" and not photos and not videos:
+        shared_p = ROOT_DIR / "assets_library" / "media" / "photos"
+        shared_v = ROOT_DIR / "assets_library" / "media" / "videos"
+        photos = list(shared_p.rglob("*.jpg")) if shared_p.exists() else []
+        videos = list(shared_v.rglob("*.mp4")) if shared_v.exists() else []
+
+    idx_path = ROOT_DIR / "assets_library" / "media" / "media_index.json"
+    indexed_count = 0
+    if idx_path.exists():
+        try:
+            indexed_count = int(json.loads(idx_path.read_text(encoding="utf-8")).get("total_items", 0))
+        except Exception:
+            pass
+
+    logo_white = (brand_dir / "logo_white_transparent.png").exists() or (
+        brand_id == "qalyubia_alaan" and (ROOT_DIR / "assets_library" / "brand" / "logo_white_transparent.png").exists()
+    )
+    logo_dark = (brand_dir / "logo_dark_transparent.png").exists() or (
+        brand_id == "qalyubia_alaan" and (ROOT_DIR / "assets_library" / "brand" / "logo_dark_transparent.png").exists()
+    )
+    pack_path = bdir / "onboarding_pack.json"
+    onboarding_pack = None
+    if pack_path.exists():
+        try:
+            onboarding_pack = json.loads(pack_path.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+
+    return {
+        "photos_count": len(photos),
+        "videos_count": len(videos),
+        "indexed_count": indexed_count,
+        "has_logo_white": logo_white,
+        "has_logo_dark": logo_dark,
+        "onboarding_pack": onboarding_pack,
+        "photos_sample": [str(p.relative_to(ROOT_DIR)) for p in sorted(photos)[:24]],
+        "videos_sample": [str(v.relative_to(ROOT_DIR)) for v in sorted(videos)[:24]],
+    }
+
+
 def list_brands() -> list[dict[str, Any]]:
     ensure_default_brand_migrated()
     out: list[dict[str, Any]] = []
@@ -217,6 +267,7 @@ def list_brands() -> list[dict[str, Any]]:
         if d.is_dir() and pf.exists():
             data = json.loads(pf.read_text(encoding="utf-8"))
             data["brand_id"] = d.name
+            data["stats"] = get_brand_stats(d.name)
             out.append(data)
     return out
 
