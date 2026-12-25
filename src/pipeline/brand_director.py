@@ -17,7 +17,9 @@ Orchestrates any incoming script for "القليوبية الآن" without hardc
 from __future__ import annotations
 
 import json
+import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -31,12 +33,47 @@ ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT_DIR / "src"))
 
 from pipeline.audio_index import search_audio_library
-from pipeline.audio_mastering import extract_and_master_video_ambient, master_audio_stem
+from pipeline.audio_mastering import _ffmpeg_bin, extract_and_master_video_ambient, master_audio_stem
 from pipeline.creative_agent import choreograph_scenes_with_agent
 from pipeline.env_loader import load_dotenv
 from pipeline.gemini_client import GeminiClient, V1BETA_BASE, WordTiming
 from pipeline.media_index import search_media_library
+from pipeline.premiere_xml import generate_full_premiere_xml_from_director
 from pipeline.timing_and_srt import align_scenes_to_word_timings, compute_estimated_timings
+
+
+def _probe_video_duration_sec(video_path: Path, default: float = 6.0) -> float:
+    """Read exact MP4 duration via bundled ffmpeg stderr (no ffprobe required)."""
+    ffmpeg = _ffmpeg_bin()
+    if not ffmpeg or not video_path.exists():
+        return default
+    try:
+        proc = subprocess.run(
+            [ffmpeg, "-i", str(video_path)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            errors="replace",
+            timeout=10,
+        )
+        m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", proc.stderr)
+        if m:
+            return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
+    except Exception:
+        pass
+    return default
+
+
+def _is_valid_accent_color(hex_str: str | None) -> bool:
+    """Reject empty, invalid, or white/near-white accent colors (luminance > 235)."""
+    if not hex_str or not isinstance(hex_str, str):
+        return False
+    s = hex_str.strip()
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", s):
+        return False
+    r, g, b = int(s[1:3], 16), int(s[3:5], 16), int(s[5:7], 16)
+    lum = (r * 299 + g * 587 + b * 114) / 1000.0
+    return lum <= 235.0
 
 PILLAR_STYLES: dict[str, dict[str, Any]] = {
     "heritage_documentary": {
@@ -177,10 +214,11 @@ def direct_and_export_project(
         f"BGM={style['bgm_id']} | SFX={style['sfx_id']}"
     )
 
-    # 1b. Creative Director Agent (gemini-helium) for bespoke per-scene Remotion layouts & transitions
+    # 1b. Creative Director Agent (gemini-helium) — ALWAYS respect user's brand accent_color & reject white!
     choreo_by_scene: dict[int, dict[str, Any]] = {}
     color_grade = "warm_golden"
-    accent_color = style["accent_color"]
+    brand_accent = brand_profile.get("accent_color")
+    accent_color = brand_accent if _is_valid_accent_color(brand_accent) else style["accent_color"]
     creative_concept = ""
     try:
         choreo, choreo_model = choreograph_scenes_with_agent(
@@ -190,11 +228,13 @@ def direct_and_export_project(
             pillar_id=pillar_id,
         )
         color_grade = choreo.get("color_grade") or color_grade
-        accent_color = choreo.get("accent_color") or accent_color
+        # Only use Agent's accent color if the brand itself did NOT lock an explicit accent color
+        if not _is_valid_accent_color(brand_accent) and _is_valid_accent_color(choreo.get("accent_color")):
+            accent_color = choreo["accent_color"]
         creative_concept = choreo.get("creative_concept_ar") or ""
         for sd in choreo.get("scene_directions") or []:
             choreo_by_scene[int(sd["scene_id"])] = sd
-        print(f"      ✓ Creative Agent ({choreo_model}): {creative_concept[:90]}")
+        print(f"      [OK] Creative Agent ({choreo_model}): accent={accent_color} | {creative_concept[:80]}")
     except Exception as exc:
         print(f"      ! Creative Agent fallback to pillar defaults: {str(exc)[:90]}")
 
@@ -361,6 +401,99 @@ def direct_and_export_project(
                     break
 
         sd = choreo_by_scene.get(sid) or {}
+        scene_dur = round(st.end_sec - st.start_sec, 3)
+
+        if media_type == "video" and media_rel:
+            clip_dur = _probe_video_duration_sec(public_proj / Path(media_rel).name, default=6.0)
+
+            # 4-Tier Duration Waterfall to eliminate frozen last frames:
+            # Tier 1: scene_dur <= clip_dur -> normal 1.0x
+            # Tier 2: clip_dur < scene_dur <= clip_dur * 1.35 -> gentle slow-motion (0.74x - 0.99x)
+            # Tier 3: scene_dur > clip_dur * 1.35 -> Multi-Clip Sub-Cutting (split into 2 clips!)
+            if scene_dur > clip_dur * 1.35 and len(hits) >= 2:
+                second = hits[1]
+                used_ids.add(second["id"])
+                src2 = Path(second["abs_path"])
+                ext2 = src2.suffix.lower()
+                dest2_name = f"scene_{sid:02d}_b{ext2}"
+                shutil.copy2(src2, public_proj / dest2_name)
+                media2_rel = f"{project}/{dest2_name}"
+                media2_type = second["media_type"]
+                amb2_rel = None
+                if media2_type == "video":
+                    amb2_dest = public_proj / f"scene_{sid:02d}_b_ambient.mp3"
+                    if extract_and_master_video_ambient(src2, amb2_dest, target_lufs=-26.0):
+                        amb2_rel = f"{project}/scene_{sid:02d}_b_ambient.mp3"
+
+                mid_sec = round(st.start_sec + scene_dur / 2.0, 3)
+                half_dur = round(scene_dur / 2.0, 3)
+                rate1 = round(min(1.0, max(0.75, clip_dur / max(0.5, half_dur))), 3)
+                clip2_dur = _probe_video_duration_sec(public_proj / dest2_name, default=6.0) if media2_type == "video" else half_dur
+                rate2 = round(min(1.0, max(0.75, clip2_dur / max(0.5, half_dur))), 3)
+
+                print(f"      [Multi-Clip Split] Scene {sid:02d} ({scene_dur}s > {clip_dur:.1f}s) -> 2 sub-clips ({half_dur}s + {half_dur}s)")
+                scene_props.append(
+                    {
+                        "scene_id": sid,
+                        "role": role,
+                        "start_sec": st.start_sec,
+                        "end_sec": mid_sec,
+                        "narration_text": sc.get("narration_text", ""),
+                        "camera_motion": sc.get("camera_motion", "ken_burns_zoom_in"),
+                        "media_type": media_type,
+                        "media_file": media_rel,
+                        "ambient_audio_file": ambient_rel,
+                        "ambient_volume": 0.24 if ambient_rel else 0.0,
+                        "playback_rate": rate1,
+                        "loop_video": False,
+                        "clip_duration_sec": round(clip_dur, 2),
+                        "layout": sd.get("layout", "full_bleed_cinematic"),
+                        "transition": sd.get("transition", "film_burn" if style["use_film_burn"] else "crossfade"),
+                        "highlight_words": sd.get("highlight_words") or [],
+                        "callout_headline": sd.get("callout_headline"),
+                        "callout_subtext": sd.get("callout_subtext"),
+                    }
+                )
+                scene_props.append(
+                    {
+                        "scene_id": sid * 100 + 2,
+                        "role": role,
+                        "start_sec": mid_sec,
+                        "end_sec": st.end_sec,
+                        "narration_text": sc.get("narration_text", ""),
+                        "camera_motion": "ken_burns_pan_left",
+                        "media_type": media2_type,
+                        "media_file": media2_rel,
+                        "ambient_audio_file": amb2_rel,
+                        "ambient_volume": 0.22 if amb2_rel else 0.0,
+                        "playback_rate": rate2,
+                        "loop_video": bool(media2_type == "video" and half_dur > clip2_dur * 1.35),
+                        "clip_duration_sec": round(clip2_dur, 2),
+                        "layout": "full_bleed_cinematic",
+                        "transition": "crossfade",
+                        "highlight_words": [],
+                        "callout_headline": None,
+                        "callout_subtext": None,
+                    }
+                )
+                continue
+
+            if scene_dur > clip_dur * 1.35:
+                playback_rate = 0.85
+                loop_video = True
+                print(f"      [Loop Fallback] Scene {sid:02d} ({scene_dur}s > {clip_dur:.1f}s) -> smooth loop @ 0.85x")
+            elif scene_dur > clip_dur:
+                playback_rate = round(max(0.74, clip_dur / scene_dur), 3)
+                loop_video = False
+                print(f"      [Slow-Mo Fit] Scene {sid:02d} ({scene_dur}s vs {clip_dur:.1f}s) -> playbackRate={playback_rate}")
+            else:
+                playback_rate = 1.0
+                loop_video = False
+        else:
+            clip_dur = scene_dur
+            playback_rate = 1.0
+            loop_video = False
+
         scene_props.append(
             {
                 "scene_id": sid,
@@ -373,6 +506,9 @@ def direct_and_export_project(
                 "media_file": media_rel,
                 "ambient_audio_file": ambient_rel,
                 "ambient_volume": 0.24 if ambient_rel else 0.0,
+                "playback_rate": playback_rate,
+                "loop_video": loop_video,
+                "clip_duration_sec": round(clip_dur, 2),
                 "layout": sd.get("layout", "full_bleed_cinematic"),
                 "transition": sd.get("transition", "film_burn" if style["use_film_burn"] else "crossfade"),
                 "highlight_words": sd.get("highlight_words") or [],
@@ -424,7 +560,28 @@ def direct_and_export_project(
         json.dumps({"routing": routing, "selections": selection_log}, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    print(f"[Director 4/4] Exported mastered hybrid props -> {props_path}")
+
+    # Regenerate FULL multi-track Adobe Premiere Pro 2025 XML (V1 media + V2 logo + A1 VO + A2 BGM + A3 SFX)
+    xml_out = run_dir / "05_rough_cut_premiere.xml"
+    px_stats = generate_full_premiere_xml_from_director(
+        project_name=project,
+        scene_props=scene_props,
+        public_dir=studio_dir / "public",
+        premiere_assets_dir=run_dir / "premiere_assets",
+        output_xml_path=xml_out,
+        voiceover_rel=props["voiceover_file"],
+        bgm_rel=bgm_rel,
+        sfx_rel=sfx_rel,
+        logo_white_rel="brand/logo_white_transparent.png",
+        total_duration_sec=total_sec,
+        aspect_ratio="9:16",
+        fps=30,
+    )
+    print(
+        f"[Director 4/4] Exported Remotion props + FULL Premiere XML "
+        f"(V1={px_stats['linked_v1']} clips | V2 logo={px_stats['has_logo_v2']} | "
+        f"A1 VO={px_stats['has_vo_a1']} | A2 BGM={px_stats['has_bgm_a2']} | A3 SFX={px_stats['has_sfx_a3']})"
+    )
     return props_path
 
 

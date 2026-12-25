@@ -3,6 +3,7 @@ import {
   AbsoluteFill,
   Audio,
   Img,
+  Loop,
   OffthreadVideo,
   Sequence,
   interpolate,
@@ -110,18 +111,37 @@ const SceneVisual: React.FC<{
       }}
     >
       {scene.media_type === "video" ? (
-        <OffthreadVideo
-          src={src}
-          muted
-          style={{
-            position: "absolute",
-            width: "100%",
-            height: "100%",
-            objectFit: "cover",
-            filter: gradeFilter,
-            transform: `scale(${scale})`,
-          }}
-        />
+        scene.loop_video && scene.clip_duration_sec ? (
+          <Loop durationInFrames={Math.max(30, Math.floor((scene.clip_duration_sec / (scene.playback_rate || 1)) * fps))}>
+            <OffthreadVideo
+              src={src}
+              muted
+              playbackRate={scene.playback_rate || 1}
+              style={{
+                position: "absolute",
+                width: "100%",
+                height: "100%",
+                objectFit: "cover",
+                filter: gradeFilter,
+                transform: `scale(${scale})`,
+              }}
+            />
+          </Loop>
+        ) : (
+          <OffthreadVideo
+            src={src}
+            muted
+            playbackRate={scene.playback_rate || 1}
+            style={{
+              position: "absolute",
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              filter: gradeFilter,
+              transform: `scale(${scale})`,
+            }}
+          />
+        )
       ) : (
         <>
           <Img

@@ -22,6 +22,9 @@ export interface SceneProp {
   media_file: string | null;
   ambient_audio_file: string | null;
   ambient_volume: number;
+  playback_rate?: number;
+  loop_video?: boolean;
+  clip_duration_sec?: number;
   layout?:
     | "full_bleed_cinematic"
     | "kinetic_stat_card"
