@@ -1,0 +1,124 @@
+{
+  "bgm": {
+    "historical_piano": {
+      "id": "historical_piano",
+      "file": "bgm/historical_piano.mp3",
+      "freesound_id": 719483,
+      "name": "Hopeful Documentary (loop ver.1)",
+      "duration_sec": 57.6,
+      "rating": 5.0,
+      "num_ratings": 8,
+      "author": "AudioCoffee",
+      "license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "bytes": 1373465,
+      "mood": "historical_warm",
+      "recommended_volume_under_vo": 0.14,
+      "recommended_volume_outro": 0.42
+    },
+    "daily_life_warm": {
+      "id": "daily_life_warm",
+      "file": "bgm/daily_life_warm.mp3",
+      "freesound_id": 753193,
+      "name": "Folk Background - bpm 90 loop",
+      "duration_sec": 42.67,
+      "rating": 4.73,
+      "num_ratings": 11,
+      "author": "DenKyschuk",
+      "license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "bytes": 1059518,
+      "mood": "daily_life_warm",
+      "recommended_volume_under_vo": 0.13,
+      "recommended_volume_outro": 0.4
+    },
+    "inspiring_documentary": {
+      "id": "inspiring_documentary",
+      "file": "bgm/inspiring_documentary.mp3",
+      "freesound_id": 609900,
+      "name": "Slow Sea Orchestra Big Orchestral String Piano Myst Drama Love Cinematic Music Surround.wav",
+      "duration_sec": 82.0,
+      "rating": 5.0,
+      "num_ratings": 13,
+      "author": "szegvari",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+      "bytes": 1884096,
+      "mood": "inspiring",
+      "recommended_volume_under_vo": 0.14,
+      "recommended_volume_outro": 0.42
+    },
+    "calm_news_bed": {
+      "id": "calm_news_bed",
+      "file": "bgm/calm_news_bed.mp3",
+      "freesound_id": 641559,
+      "name": "Calm peaceful melody",
+      "duration_sec": 96.0,
+      "rating": 5.0,
+      "num_ratings": 10,
+      "author": "BloodPixelHero",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "bytes": 2134896,
+      "mood": "news_calm",
+      "recommended_volume_under_vo": 0.12,
+      "recommended_volume_outro": 0.38
+    }
+  },
+  "sfx": {
+    "whoosh_soft": {
+      "id": "whoosh_soft",
+      "file": "sfx/whoosh_soft.mp3",
+      "freesound_id": 683185,
+      "name": "Power Up",
+      "duration_sec": 1.97,
+      "rating": 5.0,
+      "num_ratings": 15,
+      "author": "NearTheAtmoshphere",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+      "bytes": 45888,
+      "role": "transition",
+      "recommended_volume": 0.22
+    },
+    "camera_shutter": {
+      "id": "camera_shutter",
+      "file": "sfx/camera_shutter.mp3",
+      "freesound_id": 693868,
+      "name": "35mm Film Camera Shutter With Motorised Winder (2)",
+      "duration_sec": 0.86,
+      "rating": 4.83,
+      "num_ratings": 6,
+      "author": "Fission9",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+      "bytes": 25152,
+      "role": "archival_cut",
+      "recommended_volume": 0.25
+    },
+    "pop_subtle": {
+      "id": "pop_subtle",
+      "file": "sfx/pop_subtle.mp3",
+      "freesound_id": 527522,
+      "name": "ppop.wav",
+      "duration_sec": 0.08,
+      "rating": 5.0,
+      "num_ratings": 18,
+      "author": "Narjara",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+      "bytes": 3653,
+      "role": "title_accent",
+      "recommended_volume": 0.24
+    }
+  },
+  "ambience": {
+    "ambience_market_soft": {
+      "id": "ambience_market_soft",
+      "file": "sfx/ambience_market_soft.mp3",
+      "freesound_id": 451731,
+      "name": "City Ambience with distant church bells",
+      "duration_sec": 36.53,
+      "rating": 5.0,
+      "num_ratings": 9,
+      "author": "florianreichelt",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+      "bytes": 836191,
+      "role": "street_market",
+      "recommended_volume": 0.05
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "default_model": "gemini-3.5-flash-lite",
+  "fallback_models": [
+    "gemini-3.1-flash-lite",
+    "gemini-helium"
+  ],
+  "openrouter_fallback_model": "nvidia/nemotron-3.5-super-vl:free",
+  "transcribe_model": "gemini-transcribe-1",
+  "default_dialect": "ar-EG",
+  "default_target_duration_sec": 40,
+  "default_aspect_ratio": "9:16",
+  "fps": 30,
+  "estimated_words_per_sec": 2.3,
+  "caption_max_words_per_cue": 4,
+  "caption_min_words_per_cue": 2,
+  "rate_limit": {
+    "max_retries": 3,
+    "base_backoff_sec": 4.0
+  }
+}

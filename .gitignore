@@ -1,0 +1,28 @@
+# Secrets & Local Environment
+.env
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Node / Remotion heavy binaries & render caches
+remotion-studio/node_modules/
+remotion-studio/.libs/
+remotion-studio/public/
+remotion-studio/src/video_props.json
+
+# Generated runs, archives & large media libraries (kept local per brand)
+runs/
+archive/
+assets_library/media/videos/
+assets_library/media/photos/
+assets_library/media/media_index.json
+assets_library/audio/bgm/
+assets_library/audio/sfx/
+assets_library/audio/ambience/
+brands/*/media/
+brands/*/voices/
+voices/*.mp3
+voices/_tmp/
+docs/references/*.mp4
+docs/references/*.html

@@ -1,0 +1,397 @@
+#!/usr/bin/env python3
+"""Qalyubia Alaan Brand Director Agent (Decision 2 Router + Embedding 2 Retriever + 4-Stem Mastering).
+
+Orchestrates any incoming script for "القليوبية الآن" without hardcoding to a single topic:
+  1. Editorial Router via `gemini-decision-2` (20,000 RPD across 2 keys):
+     Classifies the script into one of the 5 official brand pillars, picks the matching
+     BGM mood, color accent, transition style, and fact-check strictness.
+  2. Hybrid Semantic Media Retrieval via `gemini-embedding-2` (media_index.json):
+     Alternates smoothly between realistic Google Flow videos and curated Egyptian-safe
+     photos (Visual Rhythm Rule: never more than 2 static photos in a row).
+  3. 4-Stem EBU R128 Audio Mastering (`audio_mastering.py`):
+     Normalizes Voiceover (-14 LUFS), BGM (-16 LUFS), SFX (-18 LUFS), and each video
+     clip's natural ambient audio (-26 LUFS) into `remotion-studio/public/<project>/`.
+  4. Exports `remotion-studio/src/video_props.json` + updates Premiere XML with linked clips!
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT_DIR = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(ROOT_DIR / "src"))
+
+from pipeline.audio_mastering import extract_and_master_video_ambient, master_audio_stem
+from pipeline.creative_agent import choreograph_scenes_with_agent
+from pipeline.env_loader import load_dotenv
+from pipeline.gemini_client import GeminiClient, V1BETA_BASE, WordTiming
+from pipeline.media_index import search_media_library
+from pipeline.timing_and_srt import align_scenes_to_word_timings, compute_estimated_timings
+
+PILLAR_STYLES: dict[str, dict[str, Any]] = {
+    "heritage_documentary": {
+        "badge_ar": "توثيق وتراث",
+        "accent_color": "#f6c957",
+        "bgm_id": "historical_piano",
+        "sfx_id": "camera_shutter",
+        "use_film_burn": True,
+        "category_boost": "01_heritage_archives",
+    },
+    "street_and_people": {
+        "badge_ar": "من قلب الشارع",
+        "accent_color": "#f6c957",
+        "bgm_id": "daily_life_warm",
+        "sfx_id": "camera_shutter",
+        "use_film_burn": True,
+        "category_boost": "03_daily_life_markets",
+    },
+    "local_news_civic": {
+        "badge_ar": "أخبار القليوبية",
+        "accent_color": "#ef4444",
+        "bgm_id": "calm_news_bed",
+        "sfx_id": "pop_subtle",
+        "use_film_burn": False,
+        "category_boost": "08_civic_services_infra",
+    },
+    "commercial_and_directory": {
+        "badge_ar": "دليل القليوبية",
+        "accent_color": "#38bdf8",
+        "bgm_id": "inspiring_documentary",
+        "sfx_id": "pop_subtle",
+        "use_film_burn": False,
+        "category_boost": "05_business_agency_directory",
+    },
+    "brand_manifesto": {
+        "badge_ar": "القليوبية الآن",
+        "accent_color": "#f6c957",
+        "bgm_id": "inspiring_documentary",
+        "sfx_id": "camera_shutter",
+        "use_film_burn": True,
+        "category_boost": "02_qalyubia_landmarks",
+    },
+}
+
+
+def route_script_with_decision_2(client: GeminiClient, script_text: str) -> dict[str, Any]:
+    """Classify any Qalyubia Alaan script into its editorial pillar via gemini-decision-2."""
+    payload = {
+        "model": "gemini-decision-2",
+        "input": f"Arabic short-form video script for Qalyubia Alaan local media:\n\n{script_text}",
+        "questions": {
+            "pillar": {
+                "type": "choice",
+                "instructions": "Select the single best editorial pillar for this script.",
+                "criteria": {
+                    "heritage_documentary": "Historical figures, village origins, old factories, cinema heritage, or archival storytelling.",
+                    "street_and_people": "Everyday Egyptian street life, Friday markets, local vendors, community warmth, or human stories.",
+                    "local_news_civic": "Governorate news, utilities, roads, hospitals, official announcements, or civic services.",
+                    "commercial_and_directory": "Advertisements for local businesses, real estate (e.g. Benha apartments), marketing agency (DAXO), or business directory.",
+                    "brand_manifesto": "About Qalyubia Alaan itself, its media mission, values, and regional positioning.",
+                },
+            },
+            "needs_strict_fact_check": {
+                "type": "noul",
+                "instructions": "Does this script mention specific historical figures, dates, phone numbers, or official facts requiring strict human verification?",
+            },
+        },
+    }
+    url = f"{V1BETA_BASE}/decisions"
+    for key_idx in client._ordered_key_indices_for_call():
+        try:
+            resp = client._rest_post(url, payload, api_key=client.api_keys[key_idx], timeout=30)
+            ans = resp.get("answers") or {}
+            pillar_ans = ans.get("pillar") or {}
+            pillar_id = pillar_ans.get("choice") or "street_and_people"
+            if pillar_id not in PILLAR_STYLES:
+                pillar_id = "street_and_people"
+            return {
+                "pillar_id": pillar_id,
+                "pillar_confidence": round(float(pillar_ans.get("confidence", 0.0)), 3),
+                "needs_strict_fact_check": round(
+                    float((ans.get("needs_strict_fact_check") or {}).get("noul", 0.5)), 3
+                ),
+            }
+        except Exception as exc:
+            print(f"  [router] Key {key_idx} error: {exc}")
+    return {"pillar_id": "street_and_people", "pillar_confidence": 0.0, "needs_strict_fact_check": 0.5}
+
+
+def direct_and_export_project(project: str) -> Path:
+    """Run full Brand Director pipeline: Decision 2 Router -> Embedding 2 Retrieval -> 4-Stem Mastering -> Remotion Props."""
+    load_dotenv(ROOT_DIR / ".env")
+    run_dir = ROOT_DIR / "runs" / project
+    studio_dir = ROOT_DIR / "remotion-studio"
+    public_proj = studio_dir / "public" / project
+    public_brand = studio_dir / "public" / "brand"
+    public_proj.mkdir(parents=True, exist_ok=True)
+    public_brand.mkdir(parents=True, exist_ok=True)
+
+    # Copy official transparent brand assets into Remotion public/brand/
+    brand_profile = json.loads(
+        (ROOT_DIR / "assets_library" / "brand" / "brand_profile.json").read_text(encoding="utf-8")
+    )
+    brand_src_dir = ROOT_DIR / "assets_library" / "brand"
+    for fname in (
+        "logo_white_transparent.png",
+        "logo_dark_transparent.png",
+        "facebook.png",
+        "instagram.png",
+        "twitter.png",
+        "youtube.png",
+        "ring-phone.png",
+    ):
+        src_f = brand_src_dir / fname
+        if src_f.exists():
+            shutil.copy2(src_f, public_brand / fname)
+
+    script_text = (run_dir / "00_input_script.txt").read_text(encoding="utf-8").strip()
+    storyboard = json.loads((run_dir / "03_storyboard.json").read_text(encoding="utf-8"))
+    scenes = storyboard.get("scenes") or []
+
+    client = GeminiClient(max_retries=3, base_backoff_sec=1.5)
+
+    # 1. Editorial Routing via gemini-decision-2
+    routing = route_script_with_decision_2(client, script_text)
+    pillar_id = routing["pillar_id"]
+    style = PILLAR_STYLES[pillar_id]
+    print(
+        f"[Director 1/4] Editorial Pillar: {pillar_id} (conf={routing['pillar_confidence']}) | "
+        f"BGM={style['bgm_id']} | SFX={style['sfx_id']}"
+    )
+
+    # 1b. Creative Director Agent (gemini-helium) for bespoke per-scene Remotion layouts & transitions
+    choreo_by_scene: dict[int, dict[str, Any]] = {}
+    color_grade = "warm_golden"
+    accent_color = style["accent_color"]
+    creative_concept = ""
+    try:
+        choreo, choreo_model = choreograph_scenes_with_agent(
+            client=client,
+            brand_profile=brand_profile,
+            storyboard=storyboard,
+            pillar_id=pillar_id,
+        )
+        color_grade = choreo.get("color_grade") or color_grade
+        accent_color = choreo.get("accent_color") or accent_color
+        creative_concept = choreo.get("creative_concept_ar") or ""
+        for sd in choreo.get("scene_directions") or []:
+            choreo_by_scene[int(sd["scene_id"])] = sd
+        print(f"      ✓ Creative Agent ({choreo_model}): {creative_concept[:90]}")
+    except Exception as exc:
+        print(f"      ! Creative Agent fallback to pillar defaults: {str(exc)[:90]}")
+
+    # 2. Reconstruct exact synced word timings
+    wt_path = run_dir / "04_word_timings.json"
+    if wt_path.exists():
+        raw_wt = json.loads(wt_path.read_text(encoding="utf-8"))
+        timings = align_scenes_to_word_timings(scenes, [WordTiming(**w) for w in raw_wt])
+    else:
+        timings = compute_estimated_timings(scenes)
+    timing_by_id = {t.scene_id: t for t in timings}
+    total_sec = round(timings[-1].end_sec + 1.0, 3) if timings else 30.0
+
+    # 3. Master Voiceover (-14 LUFS), BGM (-16 LUFS), SFX (-18 LUFS)
+    print("[Director 2/4] Mastering 4-stem broadcast audio (EBU R128 loudnorm)...")
+    vo_src = run_dir / "voiceover" / "voiceover.mp3"
+    vo_mastered = public_proj / "voiceover_mastered.mp3"
+    master_audio_stem(vo_src, vo_mastered, target_lufs=-14.0, true_peak=-1.5, lra=7.0)
+
+    audio_catalog = json.loads(
+        (ROOT_DIR / "assets_library" / "audio" / "catalog.json").read_text(encoding="utf-8")
+    )
+    bgm_rel = None
+    bgm_entry = (audio_catalog.get("bgm") or {}).get(style["bgm_id"])
+    if bgm_entry:
+        bgm_src = ROOT_DIR / "assets_library" / "audio" / bgm_entry["file"]
+        if bgm_src.exists():
+            master_audio_stem(bgm_src, public_proj / "bgm_mastered.mp3", target_lufs=-16.0, true_peak=-2.0, lra=9.0)
+            bgm_rel = f"{project}/bgm_mastered.mp3"
+
+    sfx_rel = None
+    sfx_entry = (audio_catalog.get("sfx") or {}).get(style["sfx_id"])
+    if sfx_entry:
+        sfx_src = ROOT_DIR / "assets_library" / "audio" / sfx_entry["file"]
+        if sfx_src.exists():
+            master_audio_stem(sfx_src, public_proj / "sfx_mastered.mp3", target_lufs=-18.0, true_peak=-2.0, lra=7.0)
+            sfx_rel = f"{project}/sfx_mastered.mp3"
+
+    # 4. Hybrid Semantic Media Retrieval (gemini-embedding-2) with Visual Rhythm Rule
+    print("[Director 3/4] Retrieving hybrid Video + Photo B-Roll via gemini-embedding-2...")
+    used_ids: set[str] = set()
+    scene_props: list[dict[str, Any]] = []
+    all_cues: list[dict[str, Any]] = []
+    selection_log: list[dict[str, Any]] = []
+    consecutive_photos = 0
+
+    for sc in scenes:
+        sid = int(sc["scene_id"])
+        role = sc.get("role", "body")
+        st = timing_by_id[sid]
+        for cue in st.cues:
+            all_cues.append(
+                {
+                    "index": cue.index,
+                    "scene_id": cue.scene_id,
+                    "start_sec": cue.start_sec,
+                    "end_sec": cue.end_sec,
+                    "text": cue.text,
+                }
+            )
+
+        if role == "outro":
+            scene_props.append(
+                {
+                    "scene_id": sid,
+                    "role": "outro",
+                    "start_sec": st.start_sec,
+                    "end_sec": total_sec,
+                    "narration_text": sc.get("narration_text", ""),
+                    "camera_motion": "static",
+                    "media_type": "outro",
+                    "media_file": None,
+                    "ambient_audio_file": None,
+                    "ambient_volume": 0.0,
+                }
+            )
+            continue
+
+        sq = sc.get("search_queries") or {}
+        query_blob = (
+            f"{sc.get('narration_text', '')} | {sc.get('visual_description', '')} | "
+            f"{sq.get('exact_en', '')} | {sq.get('broll_en', '')}"
+        )
+
+        # Visual Rhythm: Hook & alternating scenes prefer realistic video B-Roll; avoid >1 consecutive photo
+        prefer = "video" if (sid == 1 or consecutive_photos >= 1 or sid % 2 == 1) else None
+        hits = search_media_library(
+            client,
+            query_blob,
+            top_k=5,
+            prefer_type=prefer,
+            min_similarity=0.52,
+            exclude_ids=used_ids,
+            category_boost=style["category_boost"],
+        )
+        if not hits and prefer is not None:
+            hits = search_media_library(
+                client,
+                query_blob,
+                top_k=5,
+                prefer_type=None,
+                min_similarity=0.48,
+                exclude_ids=used_ids,
+                category_boost=style["category_boost"],
+            )
+
+        media_type = "photo"
+        media_rel = None
+        ambient_rel = None
+
+        if hits:
+            top = hits[0]
+            used_ids.add(top["id"])
+            src_media = Path(top["abs_path"])
+            media_type = top["media_type"]
+            ext = src_media.suffix.lower()
+            dest_name = f"scene_{sid:02d}{ext}"
+            shutil.copy2(src_media, public_proj / dest_name)
+            media_rel = f"{project}/{dest_name}"
+
+            if media_type == "video":
+                consecutive_photos = 0
+                amb_dest = public_proj / f"scene_{sid:02d}_ambient.mp3"
+                if extract_and_master_video_ambient(src_media, amb_dest, target_lufs=-26.0):
+                    ambient_rel = f"{project}/scene_{sid:02d}_ambient.mp3"
+            else:
+                consecutive_photos += 1
+
+            print(
+                f"      Scene {sid:02d} -> [{media_type.upper()}] {src_media.name} "
+                f"(sim={top['similarity']}, ambient={'yes' if ambient_rel else 'no'})"
+            )
+            selection_log.append({"scene_id": sid, **top, "has_ambient": bool(ambient_rel)})
+        else:
+            # Fallback to existing run assets if present
+            for ext in (".jpg", ".png", ".mp4"):
+                cand = run_dir / "assets" / f"scene_{sid:02d}{ext}"
+                if cand.exists():
+                    shutil.copy2(cand, public_proj / cand.name)
+                    media_rel = f"{project}/{cand.name}"
+                    media_type = "video" if ext == ".mp4" else "photo"
+                    break
+
+        sd = choreo_by_scene.get(sid) or {}
+        scene_props.append(
+            {
+                "scene_id": sid,
+                "role": role,
+                "start_sec": st.start_sec,
+                "end_sec": st.end_sec,
+                "narration_text": sc.get("narration_text", ""),
+                "camera_motion": sc.get("camera_motion", "ken_burns_zoom_in"),
+                "media_type": media_type,
+                "media_file": media_rel,
+                "ambient_audio_file": ambient_rel,
+                "ambient_volume": 0.24 if ambient_rel else 0.0,
+                "layout": sd.get("layout", "full_bleed_cinematic"),
+                "transition": sd.get("transition", "film_burn" if style["use_film_burn"] else "crossfade"),
+                "highlight_words": sd.get("highlight_words") or [],
+                "callout_headline": sd.get("callout_headline"),
+                "callout_subtext": sd.get("callout_subtext"),
+            }
+        )
+
+    props = {
+        "title": storyboard.get("title", "القليوبية الآن"),
+        "subtitle": storyboard.get("subtitle") or "القليوبية الآن",
+        "pillar_id": pillar_id,
+        "pillar_badge_ar": style["badge_ar"],
+        "accent_color": accent_color,
+        "color_grade": color_grade,
+        "use_film_burn": style["use_film_burn"],
+        "brand_name": brand_profile.get("brand_name", "القليوبية الآن"),
+        "brand_slogan": (brand_profile.get("brand_positioning") or {}).get(
+            "tagline_primary", "بنحكي الحكاية من قلب المكان"
+        ),
+        "social_handle": brand_profile.get("handle", "QALUBIAALAAN"),
+        "website": brand_profile.get("website", "www.qalubiagate.com"),
+        "phone": brand_profile.get("phone", "01023300006"),
+        "brand_assets": {
+            "logo_white": "brand/logo_white_transparent.png",
+            "logo_dark": "brand/logo_dark_transparent.png",
+            "icon_facebook": "brand/facebook.png",
+            "icon_instagram": "brand/instagram.png",
+            "icon_twitter": "brand/twitter.png",
+            "icon_youtube": "brand/youtube.png",
+            "icon_phone": "brand/ring-phone.png",
+        },
+        "fps": 30,
+        "total_duration_sec": total_sec,
+        "voiceover_file": f"{project}/voiceover_mastered.mp3",
+        "bgm_file": bgm_rel,
+        "bgm_volume_hook": 0.17,
+        "bgm_volume_body": 0.11,
+        "bgm_volume_outro": 0.32,
+        "sfx_transition_file": sfx_rel,
+        "sfx_volume": 0.19,
+        "scenes": scene_props,
+        "captions": all_cues,
+    }
+
+    props_path = studio_dir / "src" / "video_props.json"
+    props_path.write_text(json.dumps(props, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (run_dir / "06_director_plan.json").write_text(
+        json.dumps({"routing": routing, "selections": selection_log}, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    print(f"[Director 4/4] Exported mastered hybrid props -> {props_path}")
+    return props_path
+
+
+if __name__ == "__main__":
+    proj = sys.argv[1] if len(sys.argv) > 1 else "friday_market_active"
+    direct_and_export_project(proj)

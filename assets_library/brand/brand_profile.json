@@ -1,0 +1,90 @@
+{
+  "brand_name": "القليوبية الآن",
+  "handle": "QALUBIAALAAN",
+  "website": "www.qalubiagate.com",
+  "phone": "01023300006",
+  "fonts": {
+    "primary_display": "Cairo",
+    "secondary_body": "Tajawal"
+  },
+  "assets": {
+    "logo_white_transparent": "assets_library/brand/logo_white_transparent.png",
+    "logo_dark_transparent": "assets_library/brand/logo_dark_transparent.png",
+    "logo_original": "assets_library/brand/logo.jpg",
+    "social_icons": {
+      "facebook": "assets_library/brand/facebook.png",
+      "instagram": "assets_library/brand/instagram.png",
+      "twitter": "assets_library/brand/twitter.png",
+      "youtube": "assets_library/brand/youtube.png",
+      "phone": "assets_library/brand/ring-phone.png"
+    }
+  },
+  "brand_positioning": {
+    "tagline_primary": "بنحكي الحكاية من قلب المكان",
+    "tagline_secondary": "بنسمع صوت الناس، وبنحكي حكاية المكان",
+    "editorial_values": [
+      "إعلام محلي معتدل ومسؤول — لا جري وراء الترند الرخيص",
+      "البحث والتحقق والرجوع للمصادر والوثائق",
+      "احترام خصوصية الناس والارتباط بالهوية المحلية لمحافظة القليوبية",
+      "منظومة متكاملة: إعلام محلي + توثيق تراث + دليل خدمات تجارية + شراكة وكالة داكسو (DAXO)"
+    ]
+  },
+  "content_pillars": [
+    {
+      "id": "heritage_documentary",
+      "label_ar": "التوثيق التاريخي وتراث المكان والشخصيات",
+      "bgm_mood": "historical_warm",
+      "fact_check_strictness": "high",
+      "allow_ai_people": false,
+      "creative_style_hint": "Documentary pacing, archival B&W photos blended with warm film-burn transitions, map zooms, classic editorial feel."
+    },
+    {
+      "id": "street_and_people",
+      "label_ar": "الشارع المصري والناس وتجارب محلية",
+      "bgm_mood": "daily_life_warm",
+      "fact_check_strictness": "medium",
+      "allow_ai_people": false,
+      "creative_style_hint": "Warm lively storytelling, natural street B-Roll clips, kinetic Arabic captions, human warmth."
+    },
+    {
+      "id": "local_news_civic",
+      "label_ar": "الأخبار المحلية المعتدلة والخدمات والمرافق",
+      "bgm_mood": "news_calm",
+      "fact_check_strictness": "high",
+      "allow_ai_people": false,
+      "creative_style_hint": "Clean editorial newsroom rhythm, crisp info cards, lower-thirds, authoritative restrained motion."
+    },
+    {
+      "id": "commercial_and_directory",
+      "label_ar": "دليل القليوبية الآن وإعلانات العملاء (عقارات / شركات / داكسو)",
+      "bgm_mood": "inspiring",
+      "fact_check_strictness": "high_on_phone_and_offers",
+      "allow_ai_people": true,
+      "creative_style_hint": "Polished modern commercial reel, dynamic typography callouts for phone numbers/CTA, clean sleek transitions."
+    },
+    {
+      "id": "brand_manifesto",
+      "label_ar": "هوية وتموضع القليوبية الآن",
+      "bgm_mood": "inspiring",
+      "fact_check_strictness": "medium",
+      "allow_ai_people": false,
+      "creative_style_hint": "Emotional montage combining Qalyubia landmarks, archival documents, street life, and bold brand typography."
+    }
+  ],
+  "creative_guardrails": {
+    "fixed_technical_constraints": [
+      "Aspect ratio 9:16 (1080x1920 @ 30fps) with platform safe zones",
+      "Fonts strictly limited to Cairo and Tajawal",
+      "Mandatory transparent brand logo + bottom contact/social bar (01023300006)",
+      "Caption contrast >= WCAG AA (dark pill or strong outline/shadow)",
+      "100% verbatim Arabic narration & accurate phone numbers",
+      "Never generate fake AI faces for real historical or public figures"
+    ],
+    "creative_freedom_for_agent": [
+      "Dynamic hook card layouts (split-screen, kinetic text, kinetic highlight)",
+      "Adaptive transition choreography (film burn, cross-dissolve, whip-pan, clean cut)",
+      "Color grading mood tint matching content pillar",
+      "Mixing real photos + Omni 1.2 Flash atmospheric B-Roll clips + kinetic infographic cards"
+    ]
+  }
+}

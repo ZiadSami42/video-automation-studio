@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>استوديو أتمتة الفيديو — Multi-Brand AI Video Studio</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --border:#262d38; --accent:#f6c957; --text:#eef2f6; --muted:#94a3b8; --ok:#22c55e; --err:#ef4444; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:'Cairo','Tajawal',system-ui,sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; justify-content:space-between; align-items:center; padding:16px 26px; background:#11161e; border-bottom:1px solid var(--border); }
+  header h1 { margin:0; font-size:20px; color:var(--accent); }
+  .tabs { display:flex; gap:8px; }
+  .tab { background:transparent; border:1px solid var(--border); color:var(--muted); padding:8px 16px; border-radius:10px; cursor:pointer; font-weight:700; font-family:inherit; }
+  .tab.active { background:var(--accent); color:#0d1117; border-color:var(--accent); }
+  main { max-width:1100px; margin:24px auto; padding:0 20px; }
+  .panel { display:none; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:22px; }
+  .panel.active { display:block; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; font-weight:700; }
+  input, select, textarea { width:100%; background:#0d1117; border:1px solid var(--border); color:var(--text); border-radius:10px; padding:10px 12px; font-family:inherit; font-size:14px; }
+  textarea { min-height:150px; resize:vertical; line-height:1.6; }
+  .btn { background:var(--accent); color:#0d1117; border:none; border-radius:10px; padding:11px 20px; font-weight:800; font-size:14px; cursor:pointer; font-family:inherit; }
+  .btn.sec { background:#212836; color:var(--text); border:1px solid var(--border); }
+  .row { margin-bottom:16px; }
+  .box { background:#0f141c; border:1px dashed #334155; border-radius:12px; padding:14px; margin-top:10px; }
+  .logs { background:#090c10; border:1px solid var(--border); border-radius:10px; padding:12px; font-family:monospace; font-size:12px; direction:ltr; text-align:left; max-height:220px; overflow:auto; white-space:pre-wrap; color:#cbd5e1; }
+  #toast { position:fixed; bottom:24px; left:24px; background:#14532d; color:#dcfce7; border:1px solid #22c55e; padding:12px 18px; border-radius:12px; font-weight:700; display:none; box-shadow:0 12px 30px rgba(0,0,0,0.45); z-index:99; max-width:460px; }
+  #toast.err { background:#7f1d1d; color:#fee2e2; border-color:#ef4444; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; }
+  .badge.ok { background:#14532d; color:#86efac; }
+  .badge.no { background:#3f1d1d; color:#fca5a5; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎬 استوديو أتمتة الفيديو الذكي (Multi-Brand • BYOK)</h1>
+  <div class="tabs">
+    <button class="tab active" onclick="openTab('studio', this)">إنشاء فيديو</button>
+    <button class="tab" onclick="openTab('brand', this)">تأسيس براند ومكتبة الوسائط</button>
+    <button class="tab" onclick="openTab('keys', this)">مفاتيح API (BYOK)</button>
+  </div>
+</header>
+
+<main>
+  <!-- TAB 1: VIDEO STUDIO -->
+  <section id="tab-studio" class="panel active">
+    <div class="row">
+      <label>نص السكريبت (المعطى الإجباري الوحيد) *</label>
+      <textarea id="script_text" placeholder="اكتب أو الصق سكريبت الفيديو هنا..."></textarea>
+    </div>
+    <div class="grid2 row">
+      <div>
+        <label>البراند / المؤسسة</label>
+        <select id="brand_select"></select>
+      </div>
+      <div>
+        <label>اسم المشروع (اختياري)</label>
+        <input id="project_name" placeholder="مثال: friday_market_01" />
+      </div>
+    </div>
+    <div class="grid2 row">
+      <div>
+        <label>محرك الصوت</label>
+        <select id="tts_mode">
+          <option value="fish-s3-free">Fish Audio S3 Pro (:free — صوت مثبّت)</option>
+          <option value="skip">تخطّي الصوت (سأضيف الصوت يدوياً)</option>
+        </select>
+      </div>
+      <div>
+        <label>اختر الصوت المرجعي</label>
+        <select id="voice_select"></select>
+      </div>
+    </div>
+
+    <div class="box row">
+      <label>🎙️ إضافة صوت مرجعي جديد (يقبل MP3 / M4A / WAV / OGG — يُحوّل تلقائياً إلى MP3 موحّد)</label>
+      <div class="grid2">
+        <input id="new_voice_name" placeholder="اسم الصوت (مثال: narrator_formal)" />
+        <input id="new_voice_file" type="file" accept="audio/*" />
+      </div>
+      <div style="margin-top:8px;">
+        <input id="new_voice_transcript" placeholder="النص المنطوق داخل المقطع الصوتي (اختياري لتحسين الاستنساخ)" />
+      </div>
+      <button class="btn sec" style="margin-top:10px;" onclick="uploadVoice()">رفع وتحويل الصوت تلقائياً</button>
+    </div>
+
+    <div class="grid2 row">
+      <div>
+        <label>المدة المستهدفة (بالثواني)</label>
+        <input id="duration_sec" type="number" value="40" min="15" max="120" />
+      </div>
+      <div style="display:flex; align-items:flex-end; gap:12px;">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+          <input id="render_mp4" type="checkbox" checked style="width:auto;" />
+          تشغيل الـ Creative Agent + رندر MP4 نهائي بـ Remotion
+        </label>
+      </div>
+    </div>
+
+    <button class="btn" onclick="startGeneration()">🚀 إنشاء الفيديو الآن</button>
+
+    <div class="row" style="margin-top:16px;">
+      <label>سجل التنفيذ الحي</label>
+      <div id="job_logs" class="logs">جاهز للتشغيل...</div>
+    </div>
+  </section>
+
+  <!-- TAB 2: BRAND ONBOARDING & MEDIA FACTORY -->
+  <section id="tab-brand" class="panel">
+    <h3 style="margin-top:0; color:var(--accent);">تأسيس براند / مؤسسة جديدة</h3>
+    <div class="grid2 row">
+      <div><label>اسم المؤسسة / البراند</label><input id="b_name" placeholder="مثال: القليوبية الآن أو شركة عقارات" /></div>
+      <div><label>معرّف إنجليزي (ID)</label><input id="b_id" placeholder="مثال: emaar_benha" /></div>
+    </div>
+    <div class="grid2 row">
+      <div><label>مجال العمل (Industry)</label><input id="b_industry" placeholder="إعلام محلي / عقارات / متجر / عيادة..." /></div>
+      <div><label>الشعار اللفظي (Tagline)</label><input id="b_tagline" placeholder="بنحكي الحكاية من قلب المكان" /></div>
+    </div>
+    <div class="grid2 row">
+      <div><label>رقم الهاتف</label><input id="b_phone" placeholder="01023300006" /></div>
+      <div><label>الموقع الإلكتروني / الحساب</label><input id="b_website" placeholder="www.example.com" /></div>
+    </div>
+    <div class="grid2 row">
+      <div><label>اللون المميز (Accent)</label><input id="b_accent" type="color" value="#f6c957" style="height:42px;" /></div>
+      <div><label>رفع الشعار (يُحوّل تلقائياً إلى PNG شفاف أبيض وداكن)</label><input id="b_logo" type="file" accept="image/*" /></div>
+    </div>
+    <div style="display:flex; gap:10px; margin-bottom:18px;">
+      <button class="btn" onclick="saveBrand()">💾 حفظ البراند وتحويل الشعار</button>
+      <button class="btn sec" onclick="generateOnboardingPack()">✨ توليد استعلامات الصور وبرومبتس Omni 1.2 Flash</button>
+    </div>
+
+    <div class="box row">
+      <label>📂 إضافة صور أو فيديوهات لمكتبة البراند مباشرةً</label>
+      <div class="grid2">
+        <div>
+          <input id="media_photos" type="file" accept="image/*" multiple />
+          <button class="btn sec" style="margin-top:8px;" onclick="uploadMedia('photo')">رفع الصور لمجلد البراند</button>
+        </div>
+        <div>
+          <input id="media_videos" type="file" accept="video/*" multiple />
+          <button class="btn sec" style="margin-top:8px;" onclick="uploadMedia('video')">رفع الفيديوهات لمجلد البراند</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <label>مخرجات التأسيس (استعلامات البحث وبرومبتس الفيديوهات المقترحة)</label>
+      <div id="onboarding_out" class="logs">اضغط «توليد استعلامات الصور وبرومبتس Omni 1.2 Flash» بعد إدخال بيانات المؤسسة.</div>
+    </div>
+  </section>
+
+  <!-- TAB 3: BYOK API KEYS -->
+  <section id="tab-keys" class="panel">
+    <h3 style="margin-top:0; color:var(--accent);">إعدادات المفاتيح (BYOK — تُحفظ محلياً في .env فقط)</h3>
+    <p style="color:var(--muted); font-size:13px;">تعمل الأداة بمفاتيح المستخدم الخاصة محلياً دون أي تكلفة خوادم على المطوّر.</p>
+    <div id="keys_grid" class="grid2 row"></div>
+    <button class="btn" onclick="saveKeys()">🔐 حفظ المفاتيح محلياً</button>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script>
+const KEY_LABELS = {
+  GEMINI_API_KEY: "Gemini API Key #1",
+  GEMINI_API_KEY_2: "Gemini API Key #2 (تدوير تلقائي)",
+  OPENROUTER_API_KEY: "OpenRouter API Key (Fish S3 + Fallbacks)",
+  PIXABAY_API_KEY: "Pixabay API Key",
+  UNSPLASH_ACCESS_KEY: "Unsplash Access Key",
+  FREESOUND_API_KEY: "Freesound API Key"
+};
+
+function showToast(msg, isErr = false) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.className = isErr ? "err" : "";
+  t.style.display = "block";
+  setTimeout(() => { t.style.display = "none"; }, 5000);
+}
+
+function openTab(id, btn) {
+  document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+  document.getElementById("tab-" + id).classList.add("active");
+  btn.classList.add("active");
+}
+
+const fileToB64 = (file) => new Promise((res, rej) => {
+  const r = new FileReader();
+  r.onload = () => res(r.result.split(",")[1]);
+  r.onerror = rej;
+  r.readAsDataURL(file);
+});
+
+async function refreshState() {
+  const res = await fetch("/api/state");
+  const st = await res.json();
+  const bs = document.getElementById("brand_select");
+  bs.innerHTML = st.brands.map(b => `<option value="${b.brand_id}">${b.brand_name} (${b.brand_id})</option>`).join("");
+  const vs = document.getElementById("voice_select");
+  vs.innerHTML = st.voices.map(v => `<option value="${v.path}">${v.label}</option>`).join("");
+  const kg = document.getElementById("keys_grid");
+  kg.innerHTML = Object.entries(KEY_LABELS).map(([k, lbl]) => `
+    <div>
+      <label>${lbl} <span class="badge ${st.keys_status[k] ? 'ok' : 'no'}">${st.keys_status[k] ? 'مفعّل' : 'غير مضاف'}</span></label>
+      <input id="key_${k}" type="password" placeholder="اتركه فارغاً للإبقاء على الحالي..." />
+    </div>
+  `).join("");
+}
+
+async function uploadVoice() {
+  const f = document.getElementById("new_voice_file").files[0];
+  if (!f) return showToast("اختر ملف صوتي أولاً.", true);
+  showToast("جاري تحويل وتوحيد الصوت...");
+  const b64 = await fileToB64(f);
+  const res = await fetch("/api/voices/upload", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      filename: f.name,
+      voice_name: document.getElementById("new_voice_name").value,
+      transcript: document.getElementById("new_voice_transcript").value,
+      file_b64: b64
+    })
+  });
+  const out = await res.json();
+  if (out.ok) { showToast(out.notice_ar); refreshState(); }
+  else showToast(out.error || "فشل الرفع", true);
+}
+
+async function saveBrand() {
+  const f = document.getElementById("b_logo").files[0];
+  const payload = {
+    brand_name: document.getElementById("b_name").value,
+    brand_id: document.getElementById("b_id").value,
+    industry: document.getElementById("b_industry").value,
+    tagline: document.getElementById("b_tagline").value,
+    phone: document.getElementById("b_phone").value,
+    website: document.getElementById("b_website").value,
+    accent_color: document.getElementById("b_accent").value
+  };
+  if (f) { payload.logo_filename = f.name; payload.logo_b64 = await fileToB64(f); }
+  const res = await fetch("/api/brands/save", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+  });
+  const out = await res.json();
+  if (out.ok) { showToast(out.notice_ar); refreshState(); }
+  else showToast(out.error || "خطأ", true);
+}
+
+async function generateOnboardingPack() {
+  document.getElementById("onboarding_out").textContent = "جاري توليد خطة البحث والبرومبتس...";
+  const payload = {
+    brand_profile: {
+      brand_id: document.getElementById("b_id").value || "custom_brand",
+      brand_name: document.getElementById("b_name").value || "مؤسسة جديدة",
+      industry: document.getElementById("b_industry").value || "خدمات عامة",
+      tagline: document.getElementById("b_tagline").value || ""
+    }
+  };
+  const res = await fetch("/api/brands/onboarding-pack", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+  });
+  const out = await res.json();
+  if (out.ok) {
+    document.getElementById("onboarding_out").textContent = JSON.stringify(out.pack, null, 2);
+    showToast("تم توليد استعلامات الصور وبرومبتس Omni 1.2 Flash بنجاح!");
+  } else {
+    showToast(out.error || "خطأ", true);
+  }
+}
+
+async function uploadMedia(kind) {
+  const inp = document.getElementById(kind === "video" ? "media_videos" : "media_photos");
+  if (!inp.files.length) return showToast("اختر ملفات أولاً.", true);
+  const files = [];
+  for (const f of inp.files) files.push({ filename: f.name, file_b64: await fileToB64(f) });
+  const res = await fetch("/api/brands/upload-media", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ brand_id: document.getElementById("b_id").value || "qalyubia_alaan", kind, files })
+  });
+  const out = await res.json();
+  if (out.ok) showToast(out.notice_ar);
+  else showToast(out.error || "خطأ", true);
+}
+
+async function saveKeys() {
+  const keys = {};
+  for (const k of Object.keys(KEY_LABELS)) {
+    const val = document.getElementById("key_" + k).value.trim();
+    if (val) keys[k] = val;
+  }
+  const res = await fetch("/api/keys", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keys })
+  });
+  const out = await res.json();
+  if (out.ok) { showToast(out.notice_ar); refreshState(); }
+  else showToast(out.error || "خطأ", true);
+}
+
+async function startGeneration() {
+  const script_text = document.getElementById("script_text").value.trim();
+  if (!script_text) return showToast("أدخل نص السكريبت أولاً!", true);
+  const res = await fetch("/api/generate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      script_text,
+      project_name: document.getElementById("project_name").value,
+      brand_id: document.getElementById("brand_select").value,
+      tts_mode: document.getElementById("tts_mode").value,
+      voice_path: document.getElementById("voice_select").value,
+      duration: document.getElementById("duration_sec").value,
+      render_mp4: document.getElementById("render_mp4").checked
+    })
+  });
+  const out = await res.json();
+  if (!out.ok) return showToast(out.error || "خطأ", true);
+  showToast("بدأ توليد الفيديو...");
+  const poll = setInterval(async () => {
+    const jr = await fetch("/api/jobs/" + out.job_id);
+    const j = await jr.json();
+    document.getElementById("job_logs").textContent = (j.logs || []).join("\n");
+    if (j.status !== "running") {
+      clearInterval(poll);
+      showToast(j.status === "done" ? "✅ تم إنتاج الفيديو بنجاح!" : "❌ فشل التنفيذ", j.status !== "done");
+    }
+  }, 2000);
+}
+
+refreshState();
+</script>
+</body>
+</html>
