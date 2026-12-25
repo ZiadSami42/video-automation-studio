@@ -309,6 +309,31 @@
       <div id="media_thumbs" class="thumb-grid"></div>
     </div>
 
+    <!-- Dynamic BGM & SFX Audio Library Manager -->
+    <div class="box row">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <label style="margin:0;">🎵 مكتبة الصوتيات الديناميكية (BGM & SFX — حذف / إضافة / فهرسة تلقائية)</label>
+        <button class="btn sec sm" id="btn_index_audio" onclick="runAudioIndexing()">🧠 فهرسة الصوتيات (Embedding 2)</button>
+      </div>
+      <div class="grid2 row">
+        <div>
+          <div class="dropzone" id="bgm_dropzone" onclick="document.getElementById('audio_bgm_file').click()">
+            🎼 اسحب موسيقى خلفية (BGM) هنا — تحويل وتوحيد تلقائي
+            <input id="audio_bgm_file" type="file" accept="audio/*" multiple style="display:none;" onchange="uploadAudioTracks('bgm', this.files)" />
+          </div>
+          <div id="bgm_list" style="margin-top:8px;"></div>
+        </div>
+        <div>
+          <div class="dropzone" id="sfx_dropzone" onclick="document.getElementById('audio_sfx_file').click()">
+            🔊 اسحب مؤثرات صوتية (SFX) هنا — تحويل وتوحيد تلقائي
+            <input id="audio_sfx_file" type="file" accept="audio/*" multiple style="display:none;" onchange="uploadAudioTracks('sfx', this.files)" />
+          </div>
+          <div id="sfx_list" style="margin-top:8px;"></div>
+        </div>
+      </div>
+      <audio id="lib_audio_preview" style="display:none;"></audio>
+    </div>
+
     <!-- Interactive Onboarding Pack Cards -->
     <div class="row">
       <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -476,6 +501,7 @@ async function refreshState() {
     updateVoicePreview();
 
     renderKeysGrid();
+    renderAudioLibrary();
   } catch (e) {
     showToast(e.message, true);
   }
@@ -950,6 +976,60 @@ function bindDrop(id, handler) {
   el.addEventListener("dragleave", () => el.classList.remove("drag"));
   el.addEventListener("drop", e => { e.preventDefault(); el.classList.remove("drag"); if (e.dataTransfer.files.length) handler(e.dataTransfer.files); });
 }
+function renderAudioLibrary() {
+  const lib = STATE.audio_library || { bgm: [], sfx: [] };
+  const renderList = (arr) => arr.length ? arr.map(t => `
+    <div class="card-item" style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px;">
+      <div style="font-size:12px; overflow:hidden; text-overflow:ellipsis;">
+        <strong>${t.label}</strong> <span class="chip">${t.scope}</span> <span style="color:var(--muted);">(${t.size_kb} KB)</span>
+      </div>
+      <div style="display:flex; gap:4px;">
+        <button class="btn sec sm" onclick="playLibAudio('${t.rel_path}')">▶️</button>
+        <button class="btn danger sm" onclick="deleteBrandMedia('${t.rel_path}')">×</button>
+      </div>
+    </div>`).join("") : "<div style='font-size:12px;color:var(--muted);'>لا توجد ملفات بعد.</div>";
+  document.getElementById("bgm_list").innerHTML = renderList(lib.bgm || []);
+  document.getElementById("sfx_list").innerHTML = renderList(lib.sfx || []);
+}
+
+function playLibAudio(relPath) {
+  const a = document.getElementById("lib_audio_preview");
+  a.src = "/api/file?path=" + encodeURIComponent(relPath);
+  a.play().catch(() => showToast("تعذر تشغيل المقطع الصوتي.", true));
+}
+
+async function uploadAudioTracks(kind, files) {
+  let ok = 0;
+  for (const f of files) {
+    try {
+      await uploadRawFile(f, {
+        "X-Upload-Kind": kind,
+        "X-Brand-Id": "shared",
+        "X-Filename": encodeURIComponent(f.name)
+      });
+      ok++;
+    } catch (e) { showToast(`فشل رفع ${f.name}: ${e.message}`, true); }
+  }
+  if (ok) {
+    showToast(`تم رفع وتحويل ${ok} ملف (${kind.toUpperCase()})! اضغط «فهرسة الصوتيات» لتحديث البحث الدلالي.`);
+    refreshState();
+  }
+}
+
+async function runAudioIndexing() {
+  const btn = document.getElementById("btn_index_audio");
+  btn.disabled = true;
+  showToast("جاري فهرسة الصوتيات عبر gemini-embedding-2...");
+  try {
+    const out = await apiJson("/api/audio/index", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    showToast(out.notice_ar);
+    refreshState();
+  } catch (e) { showToast(e.message, true); }
+  finally { btn.disabled = false; }
+}
+
+bindDrop("bgm_dropzone", files => uploadAudioTracks("bgm", files));
+bindDrop("sfx_dropzone", files => uploadAudioTracks("sfx", files));
 bindDrop("voice_dropzone", files => uploadVoiceStream(files[0]));
 bindDrop("logo_dropzone", files => uploadLogoStream(files[0]));
 bindDrop("photo_dropzone", files => uploadMediaFiles("photo", files));

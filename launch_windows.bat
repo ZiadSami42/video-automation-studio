@@ -1,5 +1,8 @@
 @echo off
 setlocal enabledelayedexpansion
+set PYTHONUTF8=1
+set PYTHONIOENCODING=utf-8
+chcp 65001 >nul 2>&1
 title AI Video Automation Desktop Studio
 
 REM 1. Detect Python (python or py)

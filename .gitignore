@@ -20,6 +20,7 @@ assets_library/media/media_index.json
 assets_library/audio/bgm/
 assets_library/audio/sfx/
 assets_library/audio/ambience/
+assets_library/audio/audio_index.json
 brands/*/media/
 brands/*/voices/
 voices/*.mp3

@@ -39,6 +39,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 GUI_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT_DIR / "src"))
 
+from pipeline.audio_index import build_or_update_audio_index, list_audio_tracks
 from pipeline.brand_manager import (
     BRANDS_DIR,
     _ffmpeg_bin,
@@ -155,11 +156,21 @@ def _list_past_runs() -> list[dict[str, Any]]:
     return items[:40]
 
 
+def _utf8_env(extra: dict[str, str] | None = None) -> dict[str, str]:
+    env = os.environ.copy()
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+    if extra:
+        env.update(extra)
+    return env
+
+
 def _stream_cmd(job: dict[str, Any], cmd: list[str], cwd: Path, env: dict[str, str] | None = None) -> int:
+    run_env = _utf8_env(env)
     proc = subprocess.Popen(
         cmd,
         cwd=str(cwd),
-        env=env,
+        env=run_env,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -420,6 +431,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                 {
                     "brands": list_brands(),
                     "voices": voices,
+                    "audio_library": list_audio_tracks(),
                     "keys_status": {k: bool(env_map.get(k)) for k in ALL_ENV_KEYS},
                     "active_job_id": ACTIVE_JOB_ID,
                 }
@@ -499,6 +511,34 @@ class StudioHandler(BaseHTTPRequestHandler):
                     convert_logo_to_transparent_pngs(tmp_logo, bdir)
                     self._send_json(
                         {"ok": True, "notice_ar": f"تم تحويل شعار البراند ({brand_id}) إلى PNG شفاف (أبيض وداكن) بنجاح!"}
+                    )
+                    return
+
+                if kind in ("bgm", "sfx"):
+                    scope_dir = (
+                        ROOT_DIR / "assets_library" / "audio" / kind
+                        if brand_id == "shared"
+                        else BRANDS_DIR / brand_id / "audio" / kind
+                    )
+                    scope_dir.mkdir(parents=True, exist_ok=True)
+                    tmp_in = scope_dir / f"_tmp_{filename}"
+                    with tmp_in.open("wb") as f:
+                        rem = length
+                        while rem > 0:
+                            chunk = self.rfile.read(min(65536, rem))
+                            if not chunk:
+                                break
+                            f.write(chunk)
+                            rem -= len(chunk)
+                    dest_mp3 = scope_dir / f"{slugify_brand_id(Path(filename).stem)}.mp3"
+                    conv = convert_audio_to_mp3(tmp_in, dest_mp3)
+                    tmp_in.unlink(missing_ok=True)
+                    self._send_json(
+                        {
+                            "ok": True,
+                            "filename": dest_mp3.name,
+                            "notice_ar": f"تم رفع وتحويل {dest_mp3.name} ({kind.upper()}) وتوحيد شدته بنجاح.",
+                        }
                     )
                     return
 
@@ -606,12 +646,31 @@ class StudioHandler(BaseHTTPRequestHandler):
                 proc = subprocess.run(
                     [sys.executable, str(ROOT_DIR / "src" / "pipeline" / "media_index.py")],
                     cwd=str(ROOT_DIR),
+                    env=_utf8_env(),
                     capture_output=True,
                     text=True,
+                    encoding="utf-8",
+                    errors="replace",
                 )
                 if proc.returncode != 0:
                     raise RuntimeError(proc.stderr[-400:] or "Indexing failed")
                 last_line = (proc.stdout.strip().splitlines() or ["تمت الفهرسة."])[-1]
+                self._send_json({"ok": True, "notice_ar": last_line})
+                return
+
+            if path == "/api/audio/index":
+                proc = subprocess.run(
+                    [sys.executable, str(ROOT_DIR / "src" / "pipeline" / "audio_index.py")],
+                    cwd=str(ROOT_DIR),
+                    env=_utf8_env(),
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                )
+                if proc.returncode != 0:
+                    raise RuntimeError(proc.stderr[-400:] or "Audio indexing failed")
+                last_line = (proc.stdout.strip().splitlines() or ["تمت فهرسة الصوتيات."])[-1]
                 self._send_json({"ok": True, "notice_ar": last_line})
                 return
 

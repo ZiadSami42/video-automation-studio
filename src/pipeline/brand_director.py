@@ -22,9 +22,15 @@ import sys
 from pathlib import Path
 from typing import Any
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT_DIR / "src"))
 
+from pipeline.audio_index import search_audio_library
 from pipeline.audio_mastering import extract_and_master_video_ambient, master_audio_stem
 from pipeline.creative_agent import choreograph_scenes_with_agent
 from pipeline.env_loader import load_dotenv
@@ -208,31 +214,46 @@ def direct_and_export_project(
     vo_mastered = public_proj / "voiceover_mastered.mp3"
     master_audio_stem(vo_src, vo_mastered, target_lufs=-14.0, true_peak=-1.5, lra=7.0)
 
-    audio_catalog = json.loads(
-        (ROOT_DIR / "assets_library" / "audio" / "catalog.json").read_text(encoding="utf-8")
-    )
+    # Dynamic BGM & SFX selection via audio_index.json (gemini-embedding-2) with legacy catalog fallback
     bgm_rel = None
-    mood_map = {
-        "historical_warm": "historical_piano",
-        "daily_life_warm": "daily_life_warm",
-        "news_calm": "calm_news_bed",
-        "inspiring": "inspiring_documentary",
-    }
-    chosen_bgm_id = None if bgm_mood_override == "none" else mood_map.get(bgm_mood_override, style["bgm_id"])
-    bgm_entry = (audio_catalog.get("bgm") or {}).get(chosen_bgm_id) if chosen_bgm_id else None
-    if bgm_entry:
-        bgm_src = ROOT_DIR / "assets_library" / "audio" / bgm_entry["file"]
-        if bgm_src.exists():
+    if bgm_mood_override != "none":
+        bgm_query = (
+            f"BGM background music mood: {bgm_mood_override if bgm_mood_override != 'auto' else pillar_id} | "
+            f"Style: {style['badge_ar']} | Script: {script_text[:220]}"
+        )
+        bgm_hits = search_audio_library(client, bgm_query, kind="bgm", brand_id=brand_id, top_k=1)
+        bgm_src: Path | None = Path(bgm_hits[0]["abs_path"]) if bgm_hits else None
+        if not bgm_src or not bgm_src.exists():
+            cat_path = ROOT_DIR / "assets_library" / "audio" / "catalog.json"
+            if cat_path.exists():
+                ac = json.loads(cat_path.read_text(encoding="utf-8"))
+                ent = (ac.get("bgm") or {}).get(style["bgm_id"])
+                if ent:
+                    cand = ROOT_DIR / "assets_library" / "audio" / ent["file"]
+                    if cand.exists():
+                        bgm_src = cand
+        if bgm_src and bgm_src.exists():
             master_audio_stem(bgm_src, public_proj / "bgm_mastered.mp3", target_lufs=-16.0, true_peak=-2.0, lra=9.0)
             bgm_rel = f"{project}/bgm_mastered.mp3"
+            print(f"      BGM selected dynamically: {bgm_src.name}")
 
     sfx_rel = None
-    sfx_entry = (audio_catalog.get("sfx") or {}).get(style["sfx_id"])
-    if sfx_entry:
-        sfx_src = ROOT_DIR / "assets_library" / "audio" / sfx_entry["file"]
-        if sfx_src.exists():
-            master_audio_stem(sfx_src, public_proj / "sfx_mastered.mp3", target_lufs=-18.0, true_peak=-2.0, lra=7.0)
-            sfx_rel = f"{project}/sfx_mastered.mp3"
+    sfx_query = f"Short transition SFX for {pillar_id} ({style['sfx_id']}), crisp subtle cut sound"
+    sfx_hits = search_audio_library(client, sfx_query, kind="sfx", brand_id=brand_id, top_k=1)
+    sfx_src: Path | None = Path(sfx_hits[0]["abs_path"]) if sfx_hits else None
+    if not sfx_src or not sfx_src.exists():
+        cat_path = ROOT_DIR / "assets_library" / "audio" / "catalog.json"
+        if cat_path.exists():
+            ac = json.loads(cat_path.read_text(encoding="utf-8"))
+            ent = (ac.get("sfx") or {}).get(style["sfx_id"])
+            if ent:
+                cand = ROOT_DIR / "assets_library" / "audio" / ent["file"]
+                if cand.exists():
+                    sfx_src = cand
+    if sfx_src and sfx_src.exists():
+        master_audio_stem(sfx_src, public_proj / "sfx_mastered.mp3", target_lufs=-18.0, true_peak=-2.0, lra=7.0)
+        sfx_rel = f"{project}/sfx_mastered.mp3"
+        print(f"      SFX selected dynamically: {sfx_src.name}")
 
     # 4. Hybrid Semantic Media Retrieval (gemini-embedding-2) with Visual Rhythm Rule
     print("[Director 3/4] Retrieving hybrid Video + Photo B-Roll via gemini-embedding-2...")
