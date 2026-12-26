@@ -56,7 +56,12 @@ export interface BrandLayoutSpec {
   logo_position?: "top-right" | "top-left" | "top-center" | "bottom-right" | "bottom-left" | "hidden";
   logo_width_px?: number;
   social_bar_position?: "bottom" | "top" | "hidden";
+  social_bar_inside_frame?: boolean;
+  social_bar_height_px?: number;
   social_bar_bg?: string;
+  social_bar_border_color?: string;
+  social_bar_text_color?: string;
+  social_bar_show_website_stack?: boolean;
   caption_vertical_position?: "bottom" | "lower-third" | "center" | "top";
   caption_style?: "dark_pill" | "accent_pill" | "minimal_shadow" | "broadcast_bar";
   outro_theme?: "light" | "dark";

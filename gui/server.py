@@ -242,6 +242,7 @@ def _run_video_job(job_id: str, params: dict[str, Any]) -> None:
         voice_path = params.get("voice_path") or ""
         duration = int(params.get("duration") or 40)
         bgm_mood = params.get("bgm_mood") or "auto"
+        layout_id = params.get("layout_id") or "active"
         export_mode = params.get("export_mode") or "mp4_and_xml"
         hitl_pause = bool(params.get("hitl_pause", False))
 
@@ -283,6 +284,7 @@ def _run_video_job(job_id: str, params: dict[str, Any]) -> None:
                 project,
                 "--brand", brand_id,
                 "--bgm-mood", bgm_mood,
+                "--layout", layout_id,
             ],
             cwd=ROOT_DIR,
         )
@@ -678,6 +680,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                 load_dotenv(ROOT_DIR / ".env")
                 bid = slugify_brand_id(data.get("brand_id") or "qalyubia_alaan")
                 desc = (data.get("description") or "").strip()
+                preset_name = (data.get("preset_name") or "").strip() or f"تصميم مخصص {int(time.time()) % 1000}"
                 if not desc:
                     self._send_json({"error": "اكتب وصف تصميم الإطار وأماكن العناصر أولاً."}, 400)
                     return
@@ -688,6 +691,27 @@ class StudioHandler(BaseHTTPRequestHandler):
                 profile = json.loads(pf_path.read_text(encoding="utf-8"))
                 client = GeminiClient()
                 spec, model_used = compile_brand_layout_spec(client, profile, desc)
+                presets = profile.get("layout_presets") or {}
+                if "default" not in presets:
+                    from pipeline.creative_agent import DEFAULT_BRAND_LAYOUT
+                    presets["default"] = {
+                        "name": "التصميم الافتراضي (Default)",
+                        "description": "",
+                        "spec": dict(DEFAULT_BRAND_LAYOUT),
+                    }
+                base_pid = slugify_brand_id(preset_name)
+                if base_pid in ("default", "brand"):
+                    base_pid = f"custom_{int(time.time()) % 10000}"
+                pid = base_pid
+                if pid in presets and presets[pid].get("name") != preset_name:
+                    pid = f"{base_pid}_{int(time.time()) % 1000}"
+                presets[pid] = {
+                    "name": preset_name,
+                    "description": desc,
+                    "spec": spec,
+                }
+                profile["layout_presets"] = presets
+                profile["active_layout_id"] = pid
                 profile["layout_spec"] = spec
                 profile["layout_description"] = desc
                 pf_path.write_text(json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -695,8 +719,65 @@ class StudioHandler(BaseHTTPRequestHandler):
                     {
                         "ok": True,
                         "model_used": model_used,
+                        "preset_id": pid,
                         "layout_spec": spec,
-                        "notice_ar": f"تم تثبيت تصميم الإطار للبراند ({bid}): {spec.get('summary_ar', '')}",
+                        "layout_presets": presets,
+                        "notice_ar": f"تم حفظ التصميم الجديد «{preset_name}» مع الاحتفاظ بالتصميم الافتراضي: {spec.get('summary_ar', '')}",
+                    }
+                )
+                return
+
+            if path == "/api/brands/select-layout":
+                bid = slugify_brand_id(data.get("brand_id") or "qalyubia_alaan")
+                lid = (data.get("layout_id") or "default").strip()
+                pf_path = BRANDS_DIR / bid / "brand_profile.json"
+                if not pf_path.exists():
+                    self._send_json({"error": "البراند غير موجود."}, 404)
+                    return
+                profile = json.loads(pf_path.read_text(encoding="utf-8"))
+                presets = profile.get("layout_presets") or {}
+                if lid not in presets:
+                    self._send_json({"error": "التصميم المختار غير موجود."}, 404)
+                    return
+                profile["active_layout_id"] = lid
+                profile["layout_spec"] = presets[lid].get("spec") or {}
+                profile["layout_description"] = presets[lid].get("description") or ""
+                pf_path.write_text(json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                self._send_json(
+                    {
+                        "ok": True,
+                        "active_layout_id": lid,
+                        "notice_ar": f"تم تفعيل التصميم «{presets[lid].get('name', lid)}» كتصميم نشط للبراند.",
+                    }
+                )
+                return
+
+            if path == "/api/brands/delete-layout":
+                bid = slugify_brand_id(data.get("brand_id") or "qalyubia_alaan")
+                lid = (data.get("layout_id") or "").strip()
+                if lid == "default":
+                    self._send_json({"error": "لا يمكن حذف التصميم الافتراضي (Default)."}, 400)
+                    return
+                pf_path = BRANDS_DIR / bid / "brand_profile.json"
+                if not pf_path.exists():
+                    self._send_json({"error": "البراند غير موجود."}, 404)
+                    return
+                profile = json.loads(pf_path.read_text(encoding="utf-8"))
+                presets = profile.get("layout_presets") or {}
+                if lid not in presets:
+                    self._send_json({"error": "التصميم غير موجود."}, 404)
+                    return
+                removed = presets.pop(lid)
+                profile["layout_presets"] = presets
+                if profile.get("active_layout_id") == lid:
+                    profile["active_layout_id"] = "default"
+                    profile["layout_spec"] = (presets.get("default") or {}).get("spec") or {}
+                    profile["layout_description"] = ""
+                pf_path.write_text(json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                self._send_json(
+                    {
+                        "ok": True,
+                        "notice_ar": f"تم حذف التصميم «{removed.get('name', lid)}» بنجاح.",
                     }
                 )
                 return

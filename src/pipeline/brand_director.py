@@ -167,6 +167,7 @@ def direct_and_export_project(
     project: str,
     brand_id: str = "qalyubia_alaan",
     bgm_mood_override: str = "auto",
+    layout_id: str = "active",
 ) -> Path:
     """Run full Brand Director pipeline: Decision 2 Router -> Creative Agent -> Embedding 2 -> 4-Stem Mastering -> Remotion Props."""
     load_dotenv(ROOT_DIR / ".env")
@@ -517,6 +518,18 @@ def direct_and_export_project(
             }
         )
 
+    # Resolve selected layout preset (always supports "default" or any named preset!)
+    presets = brand_profile.get("layout_presets") or {}
+    resolved_layout_id = (
+        brand_profile.get("active_layout_id", "default")
+        if (not layout_id or layout_id == "active")
+        else layout_id
+    )
+    if resolved_layout_id in presets and isinstance(presets[resolved_layout_id], dict):
+        active_layout_spec = presets[resolved_layout_id].get("spec") or {}
+    else:
+        active_layout_spec = brand_profile.get("layout_spec") or {}
+
     props = {
         "title": storyboard.get("title", "القليوبية الآن"),
         "subtitle": storyboard.get("subtitle") or "القليوبية الآن",
@@ -532,7 +545,7 @@ def direct_and_export_project(
         "social_handle": brand_profile.get("handle", "QALUBIAALAAN"),
         "website": brand_profile.get("website", "www.qalubiagate.com"),
         "phone": brand_profile.get("phone", "01023300006"),
-        "brand_layout": brand_profile.get("layout_spec") or {},
+        "brand_layout": active_layout_spec,
         "brand_assets": {
             "logo_white": "brand/logo_white_transparent.png",
             "logo_dark": "brand/logo_dark_transparent.png",
@@ -558,11 +571,11 @@ def direct_and_export_project(
     props_path = studio_dir / "src" / "video_props.json"
     props_path.write_text(json.dumps(props, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (run_dir / "06_director_plan.json").write_text(
-        json.dumps({"routing": routing, "selections": selection_log}, ensure_ascii=False, indent=2) + "\n",
+        json.dumps({"routing": routing, "layout_id": resolved_layout_id, "selections": selection_log}, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
 
-    # Regenerate FULL multi-track Adobe Premiere Pro 2025 XML (V1 media + V2 logo + A1 VO + A2 BGM + A3 SFX)
+    # Regenerate FULL pre-mixed Adobe Premiere Pro 2025 XML (V1+KenBurns+Dissolve, V2 positioned Logo, A1-A4 with ducking)
     xml_out = run_dir / "05_rough_cut_premiere.xml"
     px_stats = generate_full_premiere_xml_from_director(
         project_name=project,
@@ -574,14 +587,20 @@ def direct_and_export_project(
         bgm_rel=bgm_rel,
         sfx_rel=sfx_rel,
         logo_white_rel="brand/logo_white_transparent.png",
+        brand_layout=active_layout_spec,
+        bgm_volume_hook=props["bgm_volume_hook"],
+        bgm_volume_body=props["bgm_volume_body"],
+        bgm_volume_outro=props["bgm_volume_outro"],
+        sfx_volume=props["sfx_volume"],
         total_duration_sec=total_sec,
         aspect_ratio="9:16",
         fps=30,
     )
     print(
-        f"[Director 4/4] Exported Remotion props + FULL Premiere XML "
-        f"(V1={px_stats['linked_v1']} clips | V2 logo={px_stats['has_logo_v2']} | "
-        f"A1 VO={px_stats['has_vo_a1']} | A2 BGM={px_stats['has_bgm_a2']} | A3 SFX={px_stats['has_sfx_a3']})"
+        f"[Director 4/4] Exported Remotion props (layout={resolved_layout_id}) + PRE-MIXED Premiere XML "
+        f"(V1={px_stats['linked_v1']} clips, {px_stats['transitions_v1']} dissolves | V2 logo={px_stats['has_logo_v2']} | "
+        f"A1 VO={px_stats['has_vo_a1']} | A2 BGM={px_stats['has_bgm_a2']} | A3 SFX={px_stats['has_sfx_a3']} | "
+        f"A4 Amb={px_stats['ambient_clips_a4']})"
     )
     return props_path
 
@@ -592,5 +611,6 @@ if __name__ == "__main__":
     ap.add_argument("project", nargs="?", default="friday_market_active")
     ap.add_argument("--brand", default="qalyubia_alaan")
     ap.add_argument("--bgm-mood", default="auto")
+    ap.add_argument("--layout", default="active")
     ns = ap.parse_args()
-    direct_and_export_project(ns.project, brand_id=ns.brand, bgm_mood_override=ns.bgm_mood)
+    direct_and_export_project(ns.project, brand_id=ns.brand, bgm_mood_override=ns.bgm_mood, layout_id=ns.layout)

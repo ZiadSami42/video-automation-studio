@@ -280,9 +280,11 @@ const BrandOutro: React.FC<{
   phone: string;
   accentColor: string;
   brandAssets: BrandAssetsProp;
-}> = ({ slogan, website, phone, accentColor, brandAssets }) => {
+  outroTheme?: "light" | "dark";
+}> = ({ slogan, website, phone, accentColor, brandAssets, outroTheme = "light" }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const isDark = outroTheme === "dark";
 
   const logoScale = spring({ frame, fps, config: { damping: 14, stiffness: 120 } });
   const sloganOpacity = interpolate(frame, [8, 22], [0, 1], {
@@ -297,7 +299,9 @@ const BrandOutro: React.FC<{
   return (
     <AbsoluteFill
       style={{
-        background: "linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%)",
+        background: isDark
+          ? "linear-gradient(180deg, #0b1120 0%, #151f32 100%)"
+          : "linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%)",
         justifyContent: "center",
         alignItems: "center",
         direction: "rtl",
@@ -306,7 +310,7 @@ const BrandOutro: React.FC<{
     >
       <div style={{ transform: `scale(${logoScale})`, width: 620, display: "flex", justifyContent: "center" }}>
         <Img
-          src={staticFile(brandAssets.logo_dark)}
+          src={staticFile(isDark ? brandAssets.logo_white : brandAssets.logo_dark)}
           style={{ width: "100%", height: "auto", objectFit: "contain" }}
         />
       </div>
@@ -318,7 +322,7 @@ const BrandOutro: React.FC<{
           transform: `translateY(${sloganY}px)`,
           fontSize: 44,
           fontWeight: 700,
-          color: "#1d3557",
+          color: isDark ? "#f8fafc" : "#1d3557",
           textAlign: "center",
           padding: "0 64px",
           fontFamily: tajawalFont,
@@ -334,8 +338,8 @@ const BrandOutro: React.FC<{
           display: "flex",
           alignItems: "center",
           gap: 14,
-          backgroundColor: "#1d3557",
-          color: "#ffffff",
+          backgroundColor: isDark ? accentColor : "#1d3557",
+          color: isDark ? "#0c0f14" : "#ffffff",
           padding: "10px 32px",
           borderRadius: 999,
           fontSize: 32,
@@ -343,7 +347,10 @@ const BrandOutro: React.FC<{
           direction: "ltr",
         }}
       >
-        <Img src={staticFile(brandAssets.icon_phone)} style={{ width: 30, height: 30, filter: "brightness(0) invert(1)" }} />
+        <Img
+          src={staticFile(brandAssets.icon_phone)}
+          style={{ width: 30, height: 30, filter: isDark ? "brightness(0)" : "brightness(0) invert(1)" }}
+        />
         <span>{phone}</span>
       </div>
 
@@ -353,7 +360,7 @@ const BrandOutro: React.FC<{
           bottom: 84,
           fontSize: 28,
           fontWeight: 700,
-          color: "#457b9d",
+          color: isDark ? "#cbd5e1" : "#457b9d",
           direction: "ltr",
           fontFamily: tajawalFont,
         }}
@@ -428,6 +435,7 @@ export const ArabicReel: React.FC<ArabicReelProps> = (props) => {
                 phone={props.phone}
                 accentColor={props.accent_color}
                 brandAssets={props.brand_assets}
+                outroTheme={props.brand_layout?.outro_theme || "light"}
               />
             ) : (
               <SceneVisual
@@ -508,7 +516,7 @@ export const ArabicReel: React.FC<ArabicReelProps> = (props) => {
         </AbsoluteFill>
       )}
 
-      {/* 3. FIXED BRAND LAYER (Driven permanently by brand_layout spec per organization!) */}
+      {/* 3. FIXED BRAND LAYER (Driven permanently by brand_layout preset per organization!) */}
       {!isOutro && (() => {
         const bl = props.brand_layout || {};
         const frameEnabled = bl.frame_enabled !== false;
@@ -518,18 +526,29 @@ export const ArabicReel: React.FC<ArabicReelProps> = (props) => {
         const logoPos = bl.logo_position || "top-right";
         const logoWidth = bl.logo_width_px ?? 245;
         const socialPos = bl.social_bar_position || "bottom";
+        const socialInside = bl.social_bar_inside_frame === true;
+        const socialHeight = Math.max(76, Math.min(130, bl.social_bar_height_px ?? 84));
         const socialBg = bl.social_bar_bg || "rgba(12, 16, 24, 0.86)";
+        const socialBorder = bl.social_bar_border_color || "rgba(255,255,255,0.28)";
+        const socialText = bl.social_bar_text_color || "#ffffff";
+        const showWebsiteStack = bl.social_bar_show_website_stack === true;
+        const iconSize = socialHeight >= 96 ? 38 : 28;
 
         const logoStyle: React.CSSProperties = {
           position: "absolute",
           width: logoWidth,
           filter: "drop-shadow(0 6px 16px rgba(0,0,0,0.75))",
         };
-        if (logoPos === "top-right") { logoStyle.top = 64; logoStyle.right = 68; }
-        else if (logoPos === "top-left") { logoStyle.top = 64; logoStyle.left = 68; }
-        else if (logoPos === "top-center") { logoStyle.top = 64; logoStyle.left = "50%"; logoStyle.transform = "translateX(-50%)"; }
-        else if (logoPos === "bottom-right") { logoStyle.bottom = 164; logoStyle.right = 68; }
-        else if (logoPos === "bottom-left") { logoStyle.bottom = 164; logoStyle.left = 68; }
+        if (logoPos === "top-right") { logoStyle.top = 74; logoStyle.right = 70; }
+        else if (logoPos === "top-left") { logoStyle.top = 74; logoStyle.left = 70; }
+        else if (logoPos === "top-center") { logoStyle.top = 74; logoStyle.left = "50%"; logoStyle.transform = "translateX(-50%)"; }
+        else if (logoPos === "bottom-right") { logoStyle.bottom = socialHeight + 92; logoStyle.right = 70; }
+        else if (logoPos === "bottom-left") { logoStyle.bottom = socialHeight + 92; logoStyle.left = 70; }
+
+        const frameTop = !socialInside && socialPos === "top" ? socialHeight + 66 : 42;
+        const frameBottom = !socialInside && socialPos === "bottom" ? socialHeight + 68 : 42;
+        const barInsetX = socialInside ? 66 : 52;
+        const barEdgeOffset = socialInside ? 64 : 46;
 
         return (
           <AbsoluteFill style={{ pointerEvents: "none" }}>
@@ -537,10 +556,10 @@ export const ArabicReel: React.FC<ArabicReelProps> = (props) => {
               <div
                 style={{
                   position: "absolute",
-                  top: socialPos === "top" ? 140 : 42,
+                  top: frameTop,
                   left: 42,
                   right: 42,
-                  bottom: socialPos === "bottom" ? 146 : 42,
+                  bottom: frameBottom,
                   borderRadius: frameRadius,
                   border: `${frameThick}px solid ${frameColor}`,
                 }}
@@ -560,38 +579,74 @@ export const ArabicReel: React.FC<ArabicReelProps> = (props) => {
               <div
                 style={{
                   position: "absolute",
-                  ...(socialPos === "top" ? { top: 44 } : { bottom: 48 }),
-                  left: 52,
-                  right: 52,
-                  height: 74,
+                  ...(socialPos === "top" ? { top: barEdgeOffset } : { bottom: barEdgeOffset }),
+                  left: barInsetX,
+                  right: barInsetX,
+                  height: socialHeight,
                   backgroundColor: socialBg,
                   borderRadius: 999,
-                  border: "2px solid rgba(255,255,255,0.24)",
+                  border: `${socialInside ? 3 : 2}px solid ${socialBorder}`,
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "center",
                   padding: "0 28px",
-                  color: "#ffffff",
-                  fontSize: 23,
+                  color: socialText,
+                  fontSize: socialHeight >= 96 ? 27 : 23,
                   fontWeight: 700,
                   direction: "ltr",
                   fontFamily: tajawalFont,
+                  boxSizing: "border-box",
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <Img src={staticFile(props.brand_assets.icon_facebook)} style={{ width: 26, height: 26 }} />
-                  <Img src={staticFile(props.brand_assets.icon_youtube)} style={{ width: 26, height: 26 }} />
-                  <Img src={staticFile(props.brand_assets.icon_twitter)} style={{ width: 24, height: 24 }} />
-                  <Img src={staticFile(props.brand_assets.icon_instagram)} style={{ width: 26, height: 26 }} />
-                  <span style={{ marginLeft: 6, letterSpacing: 0.6 }}>{props.social_handle}</span>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, color: props.accent_color }}>
-                  <Img
-                    src={staticFile(props.brand_assets.icon_phone)}
-                    style={{ width: 24, height: 24, filter: "brightness(0) invert(1)" }}
-                  />
-                  <span>{props.phone}</span>
-                </div>
+                {showWebsiteStack ? (
+                  <>
+                    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                      <Img src={staticFile(props.brand_assets.icon_facebook)} style={{ width: iconSize, height: iconSize }} />
+                      <Img src={staticFile(props.brand_assets.icon_youtube)} style={{ width: iconSize, height: iconSize }} />
+                      <Img src={staticFile(props.brand_assets.icon_twitter)} style={{ width: iconSize - 2, height: iconSize - 2 }} />
+                      <Img src={staticFile(props.brand_assets.icon_instagram)} style={{ width: iconSize, height: iconSize }} />
+                    </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        lineHeight: 1.15,
+                        color: socialText,
+                      }}
+                    >
+                      <span style={{ fontSize: 28, fontWeight: 800, letterSpacing: 0.7 }}>{props.social_handle}</span>
+                      {props.website && (
+                        <span style={{ fontSize: 20, fontWeight: 700, opacity: 0.94 }}>{props.website}</span>
+                      )}
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, color: socialText }}>
+                      <Img
+                        src={staticFile(props.brand_assets.icon_phone)}
+                        style={{ width: iconSize - 4, height: iconSize - 4, filter: "brightness(0) invert(1)" }}
+                      />
+                      <span style={{ fontSize: 28, fontWeight: 800 }}>{props.phone}</span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      <Img src={staticFile(props.brand_assets.icon_facebook)} style={{ width: iconSize, height: iconSize }} />
+                      <Img src={staticFile(props.brand_assets.icon_youtube)} style={{ width: iconSize, height: iconSize }} />
+                      <Img src={staticFile(props.brand_assets.icon_twitter)} style={{ width: iconSize - 2, height: iconSize - 2 }} />
+                      <Img src={staticFile(props.brand_assets.icon_instagram)} style={{ width: iconSize, height: iconSize }} />
+                      <span style={{ marginLeft: 6, letterSpacing: 0.6, color: socialText }}>{props.social_handle}</span>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, color: socialText }}>
+                      <Img
+                        src={staticFile(props.brand_assets.icon_phone)}
+                        style={{ width: iconSize - 2, height: iconSize - 2, filter: "brightness(0) invert(1)" }}
+                      />
+                      <span>{props.phone}</span>
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </AbsoluteFill>

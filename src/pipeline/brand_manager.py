@@ -309,12 +309,21 @@ def create_or_update_brand(payload: dict[str, Any]) -> dict[str, Any]:
         (bdir / sub).mkdir(parents=True, exist_ok=True)
 
     pf_path = bdir / "brand_profile.json"
-    existing_layout = {}
+    existing_data: dict[str, Any] = {}
     if pf_path.exists():
         try:
-            existing_layout = json.loads(pf_path.read_text(encoding="utf-8")).get("layout_spec") or {}
+            existing_data = json.loads(pf_path.read_text(encoding="utf-8"))
         except Exception:
             pass
+
+    existing_presets = existing_data.get("layout_presets") or {}
+    if "default" not in existing_presets:
+        existing_presets["default"] = {
+            "id": "default",
+            "name": "التصميم الافتراضي (Default)",
+            "description": "الإطار الأبيض القياسي + الشعار أعلى اليمين + شريط التواصل السفلي",
+            "spec": {},
+        }
 
     profile = {
         "brand_id": brand_id,
@@ -333,7 +342,9 @@ def create_or_update_brand(payload: dict[str, Any]) -> dict[str, Any]:
             "target_audience": payload.get("target_audience", ""),
             "tone_of_voice": payload.get("tone_of_voice", "Warm, authoritative, clear"),
         },
-        "layout_spec": payload.get("layout_spec") if "layout_spec" in payload else existing_layout,
+        "active_layout_id": payload.get("active_layout_id") or existing_data.get("active_layout_id") or "default",
+        "layout_presets": payload.get("layout_presets") if "layout_presets" in payload else existing_presets,
+        "layout_spec": payload.get("layout_spec") if "layout_spec" in payload else (existing_data.get("layout_spec") or {}),
     }
     pf_path.write_text(
         json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

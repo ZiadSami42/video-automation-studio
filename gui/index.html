@@ -107,11 +107,17 @@
       </div>
     </div>
 
-    <div class="grid3 row">
+    <div class="grid2 row">
       <div>
         <label>البراند / المؤسسة</label>
-        <select id="brand_select"></select>
+        <select id="brand_select" onchange="syncTab1Layouts()"></select>
       </div>
+      <div>
+        <label>تصميم الإطار الثابت (Layout Preset)</label>
+        <select id="layout_select"></select>
+      </div>
+    </div>
+    <div class="grid2 row">
       <div>
         <label>اسم المشروع (إنجليزي — اختياري)</label>
         <input id="project_name" class="ltr" placeholder="friday_market_01" />
@@ -285,12 +291,21 @@
       <button class="btn sec" onclick="openBrandMediaFolder()">📂 فتح مجلد الوسائط</button>
     </div>
 
-    <!-- Descriptive Brand Frame & Layout Compiler -->
+    <!-- Descriptive Brand Frame & Multi-Preset Layout Compiler -->
     <div class="box row" style="border-color:var(--accent);">
-      <label style="color:var(--accent);">📐 تصميم الإطار الثابت وأماكن العناصر لهذا البراند (وصف نصي يُثبّت للبراند بالكامل)</label>
-      <textarea id="b_layout_desc" style="min-height:86px;" placeholder="مثال: اجعل الشعار أعلى اليسار بحجم 260px، أزل الإطار الخارجي الأبيض، ضع شريط التواصل في الأسفل، واجعل الترجمة بستايل شريط إخباري في الثلث السفلي..."></textarea>
+      <label style="color:var(--accent);">📐 تصاميم الإطار الثابت للبراند (يُحتفظ بالتصميم الافتراضي دائماً + أضف تصاميم مسمّاة)</label>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px;">
+        <select id="b_layout_preset_select" style="flex:1; min-width:220px;" onchange="previewSelectedBrandPreset()"></select>
+        <button class="btn sec sm" onclick="activateSelectedPreset()">✅ تفعيل كافتراضي للبراند</button>
+        <button class="btn danger sm" id="btn_del_preset" onclick="deleteSelectedPreset()">🗑️ حذف التصميم</button>
+      </div>
+      <div class="row">
+        <label>اسم التصميم الجديد (سيُضاف كخيار مستقل دون المساس بالافتراضي)</label>
+        <input id="b_layout_preset_name" placeholder="مثال: إطار أبيض مع شريط سفلي داخلي" />
+      </div>
+      <textarea id="b_layout_desc" style="min-height:92px;" placeholder="صف أماكن الشعار، الإطار، شريط التواصل، ولون الخلفية والخط..."></textarea>
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:8px;">
-        <button class="btn sm" onclick="compileBrandLayout()">✨ تثبيت تصميم الإطار للبراند</button>
+        <button class="btn sm" onclick="compileBrandLayout()">✨ حفظ كتصميم جديد للبراند</button>
         <span id="b_layout_summary" style="font-size:12px; color:#86efac;"></span>
       </div>
     </div>
@@ -514,7 +529,10 @@ async function refreshState() {
     const opts = STATE.brands.map(b => `<option value="${b.brand_id}">${b.brand_name} (${b.brand_id})</option>`).join("");
     bs.innerHTML = opts;
     ebs.innerHTML = opts;
-    if (STATE.brands.length) loadBrandIntoForm(ebs.value);
+    if (STATE.brands.length) {
+      syncTab1Layouts();
+      loadBrandIntoForm(ebs.value);
+    }
 
     const vs = document.getElementById("voice_select");
     vs.innerHTML = STATE.voices.map(v => `<option value="${v.path}">${v.label}</option>`).join("");
@@ -596,8 +614,13 @@ function loadBrandIntoForm(bid) {
   document.getElementById("b_phone").value = b.phone || "";
   document.getElementById("b_website").value = b.website || "";
   document.getElementById("b_accent").value = b.accent_color || "#f6c957";
-  document.getElementById("b_layout_desc").value = b.layout_description || "";
-  document.getElementById("b_layout_summary").textContent = (b.layout_spec || {}).summary_ar ? ("المثبّت حالياً: " + b.layout_spec.summary_ar) : "الإطار الافتراضي";
+  const presets = b.layout_presets || { default: { name: "التصميم الافتراضي (Default)", description: "", spec: b.layout_spec || {} } };
+  const activeLid = b.active_layout_id || "default";
+  const psel = document.getElementById("b_layout_preset_select");
+  psel.innerHTML = Object.entries(presets).map(([pid, p]) =>
+    `<option value="${pid}" ${pid === activeLid ? "selected" : ""}>${p.name || pid}${pid === activeLid ? " ★" : ""}</option>`
+  ).join("");
+  previewSelectedBrandPreset();
   document.getElementById("active_upload_brand_lbl").textContent = `${b.brand_name} (${b.brand_id})`;
 
   const st = b.stats || {};
@@ -775,20 +798,72 @@ function copyAllPrompts() {
   copyTxt(all);
 }
 
+function syncTab1Layouts() {
+  const bid = document.getElementById("brand_select").value;
+  const b = STATE.brands.find(x => x.brand_id === bid);
+  const sel = document.getElementById("layout_select");
+  if (!b || !sel) return;
+  const presets = b.layout_presets || { default: { name: "التصميم الافتراضي (Default)" } };
+  const activeLid = b.active_layout_id || "default";
+  sel.innerHTML = Object.entries(presets).map(([pid, p]) =>
+    `<option value="${pid}" ${pid === activeLid ? "selected" : ""}>${p.name || pid}</option>`
+  ).join("");
+}
+
+function previewSelectedBrandPreset() {
+  const bid = document.getElementById("b_id").value.trim();
+  const b = STATE.brands.find(x => x.brand_id === bid);
+  const pid = document.getElementById("b_layout_preset_select").value || "default";
+  const presets = (b && b.layout_presets) || {};
+  const p = presets[pid] || {};
+  document.getElementById("b_layout_desc").value = p.description || "";
+  const spec = p.spec || {};
+  document.getElementById("b_layout_summary").textContent = spec.summary_ar ? ("المعاينة: " + spec.summary_ar) : "التصميم الافتراضي";
+  document.getElementById("btn_del_preset").disabled = (pid === "default");
+}
+
+async function activateSelectedPreset() {
+  const bid = document.getElementById("b_id").value.trim();
+  const lid = document.getElementById("b_layout_preset_select").value;
+  if (!bid || !lid) return;
+  try {
+    const out = await apiJson("/api/brands/select-layout", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brand_id: bid, layout_id: lid })
+    });
+    showToast(out.notice_ar);
+    await refreshState();
+  } catch (e) { showToast(e.message, true); }
+}
+
+async function deleteSelectedPreset() {
+  const bid = document.getElementById("b_id").value.trim();
+  const lid = document.getElementById("b_layout_preset_select").value;
+  if (!bid || !lid || lid === "default") return showToast("لا يمكن حذف التصميم الافتراضي.", true);
+  try {
+    const out = await apiJson("/api/brands/delete-layout", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brand_id: bid, layout_id: lid })
+    });
+    showToast(out.notice_ar);
+    await refreshState();
+  } catch (e) { showToast(e.message, true); }
+}
+
 async function compileBrandLayout() {
   const bid = document.getElementById("b_id").value.trim();
+  const preset_name = document.getElementById("b_layout_preset_name").value.trim();
   const description = document.getElementById("b_layout_desc").value.trim();
   if (!bid || !description) return showToast("اختر البراند واكتب وصف الإطار وأماكن العناصر أولاً.", true);
-  showToast("جاري ترجمة وصفك إلى مواصفات إطار ثابتة للبراند...");
+  showToast("جاري ترجمة وصفك إلى تصميم جديد مضمون التباين (مع الحفاظ على الافتراضي)...");
   try {
     const out = await apiJson("/api/brands/compile-layout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ brand_id: bid, description })
+      body: JSON.stringify({ brand_id: bid, preset_name, description })
     });
-    document.getElementById("b_layout_summary").textContent = "المثبّت حالياً: " + (out.layout_spec.summary_ar || "تم التثبيت");
+    document.getElementById("b_layout_preset_name").value = "";
+    document.getElementById("b_layout_summary").textContent = "تم الحفظ: " + (out.layout_spec.summary_ar || "");
     showToast(out.notice_ar);
-    refreshState();
+    await refreshState();
   } catch (e) { showToast(e.message, true); }
 }
 
@@ -817,6 +892,7 @@ function collectJobPayload() {
     script_text: document.getElementById("script_text").value.trim(),
     project_name: document.getElementById("project_name").value.trim(),
     brand_id: document.getElementById("brand_select").value,
+    layout_id: document.getElementById("layout_select").value || "active",
     tts_mode: document.getElementById("tts_mode").value,
     voice_path: document.getElementById("voice_select").value,
     duration: document.getElementById("duration_sec").value,
