@@ -948,6 +948,8 @@ function editQueueItem(idx) {
   document.getElementById("script_text").value = item.script_text;
   document.getElementById("project_name").value = item.project_name || "";
   document.getElementById("brand_select").value = item.brand_id;
+  syncTab1Layouts();
+  if (item.layout_id) document.getElementById("layout_select").value = item.layout_id;
   document.getElementById("bgm_mood").value = item.bgm_mood || "auto";
   document.getElementById("duration_sec").value = item.duration || 40;
   updateScriptStats();

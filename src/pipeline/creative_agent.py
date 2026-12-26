@@ -291,6 +291,27 @@ def _enforce_layout_contrast_and_bounds(spec: dict[str, Any]) -> dict[str, Any]:
     return spec
 
 
+DEFAULT_BRAND_LAYOUT: dict[str, Any] = {
+    "frame_enabled": True,
+    "frame_color": "rgba(255,255,255,0.88)",
+    "frame_radius_px": 46,
+    "frame_thickness_px": 5,
+    "logo_position": "top-right",
+    "logo_width_px": 245,
+    "social_bar_position": "bottom",
+    "social_bar_inside_frame": False,
+    "social_bar_height_px": 84,
+    "social_bar_bg": "rgba(12,16,24,0.86)",
+    "social_bar_border_color": "rgba(255,255,255,0.28)",
+    "social_bar_text_color": "#ffffff",
+    "social_bar_show_website_stack": False,
+    "caption_vertical_position": "bottom",
+    "caption_style": "dark_pill",
+    "outro_theme": "light",
+    "summary_ar": "التصميم الافتراضي القياسي (إطار أبيض + شعار أعلى اليمين + شريط تواصل سفلي)",
+}
+
+
 def compile_brand_layout_spec(
     client: GeminiClient,
     brand_profile: dict[str, Any],

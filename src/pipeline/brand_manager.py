@@ -254,9 +254,29 @@ def get_brand_stats(brand_id: str) -> dict[str, Any]:
         "has_logo_white": logo_white,
         "has_logo_dark": logo_dark,
         "onboarding_pack": onboarding_pack,
-        "photos_sample": [str(p.relative_to(ROOT_DIR)) for p in sorted(photos)[:24]],
-        "videos_sample": [str(v.relative_to(ROOT_DIR)) for v in sorted(videos)[:24]],
+        "photos_sample": [p.relative_to(ROOT_DIR).as_posix() for p in sorted(photos)[:24]],
+        "videos_sample": [v.relative_to(ROOT_DIR).as_posix() for v in sorted(videos)[:24]],
     }
+
+
+def ensure_brand_layout_presets(data: dict[str, Any]) -> dict[str, Any]:
+    """Guarantee every brand profile always exposes `layout_presets['default']` and `active_layout_id`."""
+    from .creative_agent import DEFAULT_BRAND_LAYOUT
+
+    presets = data.get("layout_presets")
+    if not isinstance(presets, dict):
+        presets = {}
+    if "default" not in presets:
+        presets["default"] = {
+            "id": "default",
+            "name": "التصميم الافتراضي (Default)",
+            "description": "الإطار الأبيض القياسي + الشعار أعلى اليمين + شريط التواصل السفلي",
+            "spec": dict(DEFAULT_BRAND_LAYOUT),
+        }
+    data["layout_presets"] = presets
+    if not data.get("active_layout_id") or data["active_layout_id"] not in presets:
+        data["active_layout_id"] = "default"
+    return data
 
 
 def list_brands() -> list[dict[str, Any]]:
@@ -267,6 +287,7 @@ def list_brands() -> list[dict[str, Any]]:
         if d.is_dir() and pf.exists():
             data = json.loads(pf.read_text(encoding="utf-8"))
             data["brand_id"] = d.name
+            ensure_brand_layout_presets(data)
             data["stats"] = get_brand_stats(d.name)
             out.append(data)
     return out

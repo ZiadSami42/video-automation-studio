@@ -46,12 +46,17 @@ from pipeline.brand_manager import (
     convert_audio_to_mp3,
     convert_logo_to_transparent_pngs,
     create_or_update_brand,
+    ensure_brand_layout_presets,
     ensure_default_brand_migrated,
     list_brands,
     list_voices,
     slugify_brand_id,
 )
-from pipeline.creative_agent import compile_brand_layout_spec, generate_brand_onboarding_pack
+from pipeline.creative_agent import (
+    DEFAULT_BRAND_LAYOUT,
+    compile_brand_layout_spec,
+    generate_brand_onboarding_pack,
+)
 from pipeline.env_loader import load_dotenv
 from pipeline.gemini_client import GeminiClient
 
@@ -689,23 +694,20 @@ class StudioHandler(BaseHTTPRequestHandler):
                     self._send_json({"error": "احفظ بيانات البراند أولاً قبل تثبيت الإطار."}, 400)
                     return
                 profile = json.loads(pf_path.read_text(encoding="utf-8"))
+                ensure_brand_layout_presets(profile)
                 client = GeminiClient()
                 spec, model_used = compile_brand_layout_spec(client, profile, desc)
-                presets = profile.get("layout_presets") or {}
-                if "default" not in presets:
-                    from pipeline.creative_agent import DEFAULT_BRAND_LAYOUT
-                    presets["default"] = {
-                        "name": "التصميم الافتراضي (Default)",
-                        "description": "",
-                        "spec": dict(DEFAULT_BRAND_LAYOUT),
-                    }
+                presets = profile["layout_presets"]
                 base_pid = slugify_brand_id(preset_name)
-                if base_pid in ("default", "brand"):
-                    base_pid = f"custom_{int(time.time()) % 10000}"
+                if base_pid in ("default", "brand", "custom_brand"):
+                    base_pid = f"preset_{int(time.time()) % 100000}"
                 pid = base_pid
-                if pid in presets and presets[pid].get("name") != preset_name:
-                    pid = f"{base_pid}_{int(time.time()) % 1000}"
+                suffix = 2
+                while pid in presets and presets[pid].get("name") != preset_name:
+                    pid = f"{base_pid}_{suffix}"
+                    suffix += 1
                 presets[pid] = {
+                    "id": pid,
                     "name": preset_name,
                     "description": desc,
                     "spec": spec,
@@ -735,12 +737,13 @@ class StudioHandler(BaseHTTPRequestHandler):
                     self._send_json({"error": "البراند غير موجود."}, 404)
                     return
                 profile = json.loads(pf_path.read_text(encoding="utf-8"))
-                presets = profile.get("layout_presets") or {}
+                ensure_brand_layout_presets(profile)
+                presets = profile["layout_presets"]
                 if lid not in presets:
                     self._send_json({"error": "التصميم المختار غير موجود."}, 404)
                     return
                 profile["active_layout_id"] = lid
-                profile["layout_spec"] = presets[lid].get("spec") or {}
+                profile["layout_spec"] = presets[lid].get("spec") or dict(DEFAULT_BRAND_LAYOUT)
                 profile["layout_description"] = presets[lid].get("description") or ""
                 pf_path.write_text(json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 self._send_json(
@@ -763,7 +766,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                     self._send_json({"error": "البراند غير موجود."}, 404)
                     return
                 profile = json.loads(pf_path.read_text(encoding="utf-8"))
-                presets = profile.get("layout_presets") or {}
+                ensure_brand_layout_presets(profile)
+                presets = profile["layout_presets"]
                 if lid not in presets:
                     self._send_json({"error": "التصميم غير موجود."}, 404)
                     return
@@ -771,7 +775,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                 profile["layout_presets"] = presets
                 if profile.get("active_layout_id") == lid:
                     profile["active_layout_id"] = "default"
-                    profile["layout_spec"] = (presets.get("default") or {}).get("spec") or {}
+                    profile["layout_spec"] = (presets.get("default") or {}).get("spec") or dict(DEFAULT_BRAND_LAYOUT)
                     profile["layout_description"] = ""
                 pf_path.write_text(json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 self._send_json(
