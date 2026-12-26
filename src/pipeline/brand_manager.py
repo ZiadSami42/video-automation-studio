@@ -308,6 +308,14 @@ def create_or_update_brand(payload: dict[str, Any]) -> dict[str, Any]:
     for sub in ("brand", "voices", "media/photos", "media/videos"):
         (bdir / sub).mkdir(parents=True, exist_ok=True)
 
+    pf_path = bdir / "brand_profile.json"
+    existing_layout = {}
+    if pf_path.exists():
+        try:
+            existing_layout = json.loads(pf_path.read_text(encoding="utf-8")).get("layout_spec") or {}
+        except Exception:
+            pass
+
     profile = {
         "brand_id": brand_id,
         "brand_name": payload.get("brand_name", brand_id),
@@ -325,8 +333,9 @@ def create_or_update_brand(payload: dict[str, Any]) -> dict[str, Any]:
             "target_audience": payload.get("target_audience", ""),
             "tone_of_voice": payload.get("tone_of_voice", "Warm, authoritative, clear"),
         },
+        "layout_spec": payload.get("layout_spec") if "layout_spec" in payload else existing_layout,
     }
-    (bdir / "brand_profile.json").write_text(
+    pf_path.write_text(
         json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     return profile

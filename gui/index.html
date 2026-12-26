@@ -285,6 +285,16 @@
       <button class="btn sec" onclick="openBrandMediaFolder()">📂 فتح مجلد الوسائط</button>
     </div>
 
+    <!-- Descriptive Brand Frame & Layout Compiler -->
+    <div class="box row" style="border-color:var(--accent);">
+      <label style="color:var(--accent);">📐 تصميم الإطار الثابت وأماكن العناصر لهذا البراند (وصف نصي يُثبّت للبراند بالكامل)</label>
+      <textarea id="b_layout_desc" style="min-height:86px;" placeholder="مثال: اجعل الشعار أعلى اليسار بحجم 260px، أزل الإطار الخارجي الأبيض، ضع شريط التواصل في الأسفل، واجعل الترجمة بستايل شريط إخباري في الثلث السفلي..."></textarea>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:8px;">
+        <button class="btn sm" onclick="compileBrandLayout()">✨ تثبيت تصميم الإطار للبراند</button>
+        <span id="b_layout_summary" style="font-size:12px; color:#86efac;"></span>
+      </div>
+    </div>
+
     <!-- Logo Upload + Checkerboard Preview -->
     <div class="grid2 row">
       <div class="dropzone" id="logo_dropzone" onclick="document.getElementById('b_logo_file').click()">
@@ -586,6 +596,8 @@ function loadBrandIntoForm(bid) {
   document.getElementById("b_phone").value = b.phone || "";
   document.getElementById("b_website").value = b.website || "";
   document.getElementById("b_accent").value = b.accent_color || "#f6c957";
+  document.getElementById("b_layout_desc").value = b.layout_description || "";
+  document.getElementById("b_layout_summary").textContent = (b.layout_spec || {}).summary_ar ? ("المثبّت حالياً: " + b.layout_spec.summary_ar) : "الإطار الافتراضي";
   document.getElementById("active_upload_brand_lbl").textContent = `${b.brand_name} (${b.brand_id})`;
 
   const st = b.stats || {};
@@ -761,6 +773,23 @@ function copyAllPrompts() {
   if (!CURRENT_ONBOARDING_PACK) return showToast("لا توجد برومبتس لنسخها بعد.", true);
   const all = (CURRENT_ONBOARDING_PACK.omni_video_prompts || []).map(p => p.prompt).join("\n\n");
   copyTxt(all);
+}
+
+async function compileBrandLayout() {
+  const bid = document.getElementById("b_id").value.trim();
+  const description = document.getElementById("b_layout_desc").value.trim();
+  if (!bid || !description) return showToast("اختر البراند واكتب وصف الإطار وأماكن العناصر أولاً.", true);
+  showToast("جاري ترجمة وصفك إلى مواصفات إطار ثابتة للبراند...");
+  try {
+    const out = await apiJson("/api/brands/compile-layout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ brand_id: bid, description })
+    });
+    document.getElementById("b_layout_summary").textContent = "المثبّت حالياً: " + (out.layout_spec.summary_ar || "تم التثبيت");
+    showToast(out.notice_ar);
+    refreshState();
+  } catch (e) { showToast(e.message, true); }
 }
 
 async function generateOnboardingPack() {

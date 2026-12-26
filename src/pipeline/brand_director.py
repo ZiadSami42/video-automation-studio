@@ -532,6 +532,7 @@ def direct_and_export_project(
         "social_handle": brand_profile.get("handle", "QALUBIAALAAN"),
         "website": brand_profile.get("website", "www.qalubiagate.com"),
         "phone": brand_profile.get("phone", "01023300006"),
+        "brand_layout": brand_profile.get("layout_spec") or {},
         "brand_assets": {
             "logo_white": "brand/logo_white_transparent.png",
             "logo_dark": "brand/logo_dark_transparent.png",

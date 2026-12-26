@@ -51,7 +51,7 @@ from pipeline.brand_manager import (
     list_voices,
     slugify_brand_id,
 )
-from pipeline.creative_agent import generate_brand_onboarding_pack
+from pipeline.creative_agent import compile_brand_layout_spec, generate_brand_onboarding_pack
 from pipeline.env_loader import load_dotenv
 from pipeline.gemini_client import GeminiClient
 
@@ -672,6 +672,33 @@ class StudioHandler(BaseHTTPRequestHandler):
                     raise RuntimeError(proc.stderr[-400:] or "Audio indexing failed")
                 last_line = (proc.stdout.strip().splitlines() or ["تمت فهرسة الصوتيات."])[-1]
                 self._send_json({"ok": True, "notice_ar": last_line})
+                return
+
+            if path == "/api/brands/compile-layout":
+                load_dotenv(ROOT_DIR / ".env")
+                bid = slugify_brand_id(data.get("brand_id") or "qalyubia_alaan")
+                desc = (data.get("description") or "").strip()
+                if not desc:
+                    self._send_json({"error": "اكتب وصف تصميم الإطار وأماكن العناصر أولاً."}, 400)
+                    return
+                pf_path = BRANDS_DIR / bid / "brand_profile.json"
+                if not pf_path.exists():
+                    self._send_json({"error": "احفظ بيانات البراند أولاً قبل تثبيت الإطار."}, 400)
+                    return
+                profile = json.loads(pf_path.read_text(encoding="utf-8"))
+                client = GeminiClient()
+                spec, model_used = compile_brand_layout_spec(client, profile, desc)
+                profile["layout_spec"] = spec
+                profile["layout_description"] = desc
+                pf_path.write_text(json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                self._send_json(
+                    {
+                        "ok": True,
+                        "model_used": model_used,
+                        "layout_spec": spec,
+                        "notice_ar": f"تم تثبيت تصميم الإطار للبراند ({bid}): {spec.get('summary_ar', '')}",
+                    }
+                )
                 return
 
             if path == "/api/brands/onboarding-pack":

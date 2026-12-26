@@ -508,117 +508,147 @@ export const ArabicReel: React.FC<ArabicReelProps> = (props) => {
         </AbsoluteFill>
       )}
 
-      {/* 3. FIXED BRAND LAYER (Transparent Official Logo + Real Social Icons + Phone 01023300006) */}
-      {!isOutro && (
-        <AbsoluteFill style={{ pointerEvents: "none" }}>
-          <div
-            style={{
-              position: "absolute",
-              top: 42,
-              left: 42,
-              right: 42,
-              bottom: 146,
-              borderRadius: 46,
-              border: "5px solid rgba(255,255,255,0.88)",
-            }}
-          />
+      {/* 3. FIXED BRAND LAYER (Driven permanently by brand_layout spec per organization!) */}
+      {!isOutro && (() => {
+        const bl = props.brand_layout || {};
+        const frameEnabled = bl.frame_enabled !== false;
+        const frameColor = bl.frame_color || "rgba(255,255,255,0.88)";
+        const frameRadius = bl.frame_radius_px ?? 46;
+        const frameThick = bl.frame_thickness_px ?? 5;
+        const logoPos = bl.logo_position || "top-right";
+        const logoWidth = bl.logo_width_px ?? 245;
+        const socialPos = bl.social_bar_position || "bottom";
+        const socialBg = bl.social_bar_bg || "rgba(12, 16, 24, 0.86)";
 
-          {/* Top-right Transparent White Channel Logo */}
-          <div
-            style={{
-              position: "absolute",
-              top: 64,
-              right: 68,
-              width: 245,
-              filter: "drop-shadow(0 6px 16px rgba(0,0,0,0.75))",
-            }}
-          >
-            <Img
-              src={staticFile(props.brand_assets.logo_white)}
-              style={{ width: "100%", height: "auto", objectFit: "contain" }}
-            />
-          </div>
+        const logoStyle: React.CSSProperties = {
+          position: "absolute",
+          width: logoWidth,
+          filter: "drop-shadow(0 6px 16px rgba(0,0,0,0.75))",
+        };
+        if (logoPos === "top-right") { logoStyle.top = 64; logoStyle.right = 68; }
+        else if (logoPos === "top-left") { logoStyle.top = 64; logoStyle.left = 68; }
+        else if (logoPos === "top-center") { logoStyle.top = 64; logoStyle.left = "50%"; logoStyle.transform = "translateX(-50%)"; }
+        else if (logoPos === "bottom-right") { logoStyle.bottom = 164; logoStyle.right = 68; }
+        else if (logoPos === "bottom-left") { logoStyle.bottom = 164; logoStyle.left = 68; }
 
-          {/* Bottom Official Social & Contact Bar */}
-          <div
-            style={{
-              position: "absolute",
-              bottom: 48,
-              left: 52,
-              right: 52,
-              height: 74,
-              backgroundColor: "rgba(12, 16, 24, 0.86)",
-              borderRadius: 999,
-              border: "2px solid rgba(255,255,255,0.24)",
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              padding: "0 28px",
-              color: "#ffffff",
-              fontSize: 23,
-              fontWeight: 700,
-              direction: "ltr",
-              fontFamily: tajawalFont,
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <Img src={staticFile(props.brand_assets.icon_facebook)} style={{ width: 26, height: 26 }} />
-              <Img src={staticFile(props.brand_assets.icon_youtube)} style={{ width: 26, height: 26 }} />
-              <Img src={staticFile(props.brand_assets.icon_twitter)} style={{ width: 24, height: 24 }} />
-              <Img src={staticFile(props.brand_assets.icon_instagram)} style={{ width: 26, height: 26 }} />
-              <span style={{ marginLeft: 6, letterSpacing: 0.6 }}>{props.social_handle}</span>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, color: props.accent_color }}>
-              <Img
-                src={staticFile(props.brand_assets.icon_phone)}
-                style={{ width: 24, height: 24, filter: "brightness(0) invert(1)" }}
+        return (
+          <AbsoluteFill style={{ pointerEvents: "none" }}>
+            {frameEnabled && (
+              <div
+                style={{
+                  position: "absolute",
+                  top: socialPos === "top" ? 140 : 42,
+                  left: 42,
+                  right: 42,
+                  bottom: socialPos === "bottom" ? 146 : 42,
+                  borderRadius: frameRadius,
+                  border: `${frameThick}px solid ${frameColor}`,
+                }}
               />
-              <span>{props.phone}</span>
-            </div>
-          </div>
-        </AbsoluteFill>
-      )}
+            )}
 
-      {/* 4. HIGH-CONTRAST SYNCED ARABIC RTL CAPTIONS */}
-      {!isOutro && activeCue && (
-        <div
-          style={{
-            position: "absolute",
-            bottom: 240,
-            left: 76,
-            right: 76,
-            display: "flex",
-            justifyContent: "center",
-            direction: "rtl",
-            unicodeBidi: "plaintext",
-            pointerEvents: "none",
-          }}
-        >
+            {logoPos !== "hidden" && (
+              <div style={logoStyle}>
+                <Img
+                  src={staticFile(props.brand_assets.logo_white)}
+                  style={{ width: "100%", height: "auto", objectFit: "contain" }}
+                />
+              </div>
+            )}
+
+            {socialPos !== "hidden" && (
+              <div
+                style={{
+                  position: "absolute",
+                  ...(socialPos === "top" ? { top: 44 } : { bottom: 48 }),
+                  left: 52,
+                  right: 52,
+                  height: 74,
+                  backgroundColor: socialBg,
+                  borderRadius: 999,
+                  border: "2px solid rgba(255,255,255,0.24)",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "0 28px",
+                  color: "#ffffff",
+                  fontSize: 23,
+                  fontWeight: 700,
+                  direction: "ltr",
+                  fontFamily: tajawalFont,
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <Img src={staticFile(props.brand_assets.icon_facebook)} style={{ width: 26, height: 26 }} />
+                  <Img src={staticFile(props.brand_assets.icon_youtube)} style={{ width: 26, height: 26 }} />
+                  <Img src={staticFile(props.brand_assets.icon_twitter)} style={{ width: 24, height: 24 }} />
+                  <Img src={staticFile(props.brand_assets.icon_instagram)} style={{ width: 26, height: 26 }} />
+                  <span style={{ marginLeft: 6, letterSpacing: 0.6 }}>{props.social_handle}</span>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, color: props.accent_color }}>
+                  <Img
+                    src={staticFile(props.brand_assets.icon_phone)}
+                    style={{ width: 24, height: 24, filter: "brightness(0) invert(1)" }}
+                  />
+                  <span>{props.phone}</span>
+                </div>
+              </div>
+            )}
+          </AbsoluteFill>
+        );
+      })()}
+
+      {/* 4. HIGH-CONTRAST SYNCED ARABIC RTL CAPTIONS (Respects brand_layout position & style) */}
+      {!isOutro && activeCue && (() => {
+        const bl = props.brand_layout || {};
+        const vPos = bl.caption_vertical_position || "bottom";
+        const cStyle = bl.caption_style || "dark_pill";
+        const posStyle: React.CSSProperties =
+          vPos === "top" ? { top: 240 } :
+          vPos === "center" ? { top: "48%" } :
+          vPos === "lower-third" ? { bottom: 380 } :
+          { bottom: 240 };
+
+        const boxStyle: React.CSSProperties =
+          cStyle === "minimal_shadow"
+            ? { padding: "10px 24px", maxWidth: "92%" }
+            : cStyle === "accent_pill"
+            ? { backgroundColor: props.accent_color, borderRadius: 22, padding: "14px 34px", maxWidth: "92%", boxShadow: "0 12px 32px rgba(0,0,0,0.45)" }
+            : cStyle === "broadcast_bar"
+            ? { backgroundColor: "rgba(15,23,42,0.92)", borderRight: `10px solid ${props.accent_color}`, borderRadius: 12, padding: "14px 34px", maxWidth: "92%" }
+            : { backgroundColor: "rgba(10, 14, 22, 0.82)", border: `3px solid ${props.accent_color}`, borderRadius: 22, padding: "14px 34px", boxShadow: "0 12px 32px rgba(0,0,0,0.55)", maxWidth: "92%" };
+
+        return (
           <div
             style={{
-              backgroundColor: "rgba(10, 14, 22, 0.82)",
-              border: `3px solid ${props.accent_color}`,
-              borderRadius: 22,
-              padding: "14px 34px",
-              boxShadow: "0 12px 32px rgba(0,0,0,0.55)",
-              maxWidth: "92%",
+              position: "absolute",
+              ...posStyle,
+              left: 76,
+              right: 76,
+              display: "flex",
+              justifyContent: "center",
+              direction: "rtl",
+              unicodeBidi: "plaintext",
+              pointerEvents: "none",
             }}
           >
-            <div
-              style={{
-                fontSize: 54,
-                fontWeight: 800,
-                color: "#ffffff",
-                textAlign: "center",
-                lineHeight: 1.3,
-                textShadow: "0 3px 10px rgba(0,0,0,0.8)",
-              }}
-            >
-              {activeCue.text}
+            <div style={boxStyle}>
+              <div
+                style={{
+                  fontSize: 54,
+                  fontWeight: 800,
+                  color: cStyle === "accent_pill" ? "#0c0f14" : "#ffffff",
+                  textAlign: "center",
+                  lineHeight: 1.3,
+                  textShadow: cStyle === "accent_pill" ? "none" : "0 3px 10px rgba(0,0,0,0.85)",
+                }}
+              >
+                {activeCue.text}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* 5. 4-STEM BROADCAST AUDIO ENGINE */}
       {/* Stem 1: Mastered Voiceover (-14 LUFS) with clean 10-frame end safety */}

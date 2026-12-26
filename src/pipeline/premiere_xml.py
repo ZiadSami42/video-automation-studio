@@ -20,12 +20,25 @@ SUPPORTED_VISUAL_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".mp4", ".mov")
 
 
 def _path_to_premiere_url(path: Path) -> str:
-    """Convert a local filesystem path to Premiere's file://localhost/ URL format."""
+    """Convert a local filesystem path to Premiere Pro's canonical FCP7 file://localhost/ URL.
+
+    On Windows, encodes drive colon (`D:` -> `D%3a`) as strictly required by Premiere Pro 2025's
+    FCP7 XML importer so it never throws 'The Importer reported a generic error'.
+    """
     resolved = path.resolve()
     posix = resolved.as_posix()
-    if not posix.startswith("/"):
+    # Encode Windows drive colon (e.g. D:/foo -> /D%3a/foo)
+    if len(posix) >= 2 and posix[1] == ":":
+        posix = "/" + posix[0] + "%3a" + posix[2:]
+    elif not posix.startswith("/"):
         posix = "/" + posix
-    return "file://localhost" + urllib.parse.quote(posix, safe="/:")
+    # Quote spaces & non-ASCII while preserving '/' and already-encoded '%3a'
+    parts = posix.split("/")
+    encoded_parts = [
+        p if (len(p) == 4 and p[1:] == "%3a") else urllib.parse.quote(p, safe="")
+        for p in parts
+    ]
+    return "file://localhost" + "/".join(encoded_parts)
 
 
 def _find_scene_asset(assets_dir: Path, scene_id: int) -> Path | None:
@@ -291,12 +304,38 @@ def generate_full_premiere_xml_from_director(
 
     # Track V1: Real Video & Photo clips
     v1 = ET.SubElement(video, "track")
+    ET.SubElement(v1, "enabled").text = "TRUE"
+    ET.SubElement(v1, "locked").text = "FALSE"
     linked_v1 = 0
     outro_start_f = total_frames
+    defined_file_ids: dict[str, str] = {}
 
+    def _attach_video_file(clip: ET.Element, fid: str, fpath: Path, dur_f: int) -> None:
+        key = str(fpath.resolve())
+        if key in defined_file_ids:
+            ET.SubElement(clip, "file", id=defined_file_ids[key])
+            return
+        defined_file_ids[key] = fid
+        fel = ET.SubElement(clip, "file", id=fid)
+        ET.SubElement(fel, "name").text = fpath.name
+        ET.SubElement(fel, "pathurl").text = _path_to_premiere_url(fpath)
+        _add_rate(fel, fps)
+        ET.SubElement(fel, "duration").text = str(dur_f)
+        fm = ET.SubElement(fel, "media")
+        fv = ET.SubElement(fm, "video")
+        fvsc = ET.SubElement(fv, "samplecharacteristics")
+        _add_rate(fvsc, fps)
+        ET.SubElement(fvsc, "width").text = str(width)
+        ET.SubElement(fvsc, "height").text = str(height)
+        ET.SubElement(fvsc, "anamorphic").text = "FALSE"
+        ET.SubElement(fvsc, "pixelaspectratio").text = "square"
+        ET.SubElement(fvsc, "fielddominance").text = "none"
+
+    prev_v1_end = 0
     for idx, sc in enumerate(scene_props, 1):
-        start_f = int(round(float(sc["start_sec"]) * fps))
+        start_f = max(prev_v1_end, int(round(float(sc["start_sec"]) * fps)))
         end_f = max(start_f + 1, int(round(float(sc["end_sec"]) * fps)))
+        prev_v1_end = end_f
         dur_f = end_f - start_f
         if sc.get("role") == "outro":
             outro_start_f = min(outro_start_f, start_f)
@@ -313,16 +352,7 @@ def generate_full_premiere_xml_from_director(
             ET.SubElement(clip, "end").text = str(end_f)
             ET.SubElement(clip, "in").text = "0"
             ET.SubElement(clip, "out").text = str(dur_f)
-            fel = ET.SubElement(clip, "file", id=f"file-v1-{idx}")
-            ET.SubElement(fel, "name").text = copied.name
-            ET.SubElement(fel, "pathurl").text = _path_to_premiere_url(copied)
-            _add_rate(fel, fps)
-            ET.SubElement(fel, "duration").text = str(dur_f)
-            fm = ET.SubElement(fel, "media")
-            fv = ET.SubElement(fm, "video")
-            fvsc = ET.SubElement(fv, "samplecharacteristics")
-            ET.SubElement(fvsc, "width").text = str(width)
-            ET.SubElement(fvsc, "height").text = str(height)
+            _attach_video_file(clip, f"file-v1-{idx}", copied, dur_f)
         else:
             gen = ET.SubElement(v1, "generatoritem", id=f"gen-v1-{idx}")
             ET.SubElement(gen, "name").text = f"SCENE_{sc['scene_id']}_{str(sc.get('role', 'OUTRO')).upper()}"
@@ -340,8 +370,10 @@ def generate_full_premiere_xml_from_director(
             ET.SubElement(eff, "effecttype").text = "generator"
             ET.SubElement(eff, "mediatype").text = "video"
 
-    # Track V2: Transparent Brand Logo Overlay
+    # Track V2: Transparent Brand Logo Overlay (with complete <media><video> samplecharacteristics!)
     v2 = ET.SubElement(video, "track")
+    ET.SubElement(v2, "enabled").text = "TRUE"
+    ET.SubElement(v2, "locked").text = "FALSE"
     logo_file = _copy_asset(logo_white_rel, "brand_logo_white.png")
     if logo_file is not None and outro_start_f > 0:
         lclip = ET.SubElement(v2, "clipitem", id="clip-v2-logo")
@@ -353,13 +385,9 @@ def generate_full_premiere_xml_from_director(
         ET.SubElement(lclip, "end").text = str(outro_start_f)
         ET.SubElement(lclip, "in").text = "0"
         ET.SubElement(lclip, "out").text = str(outro_start_f)
-        lf = ET.SubElement(lclip, "file", id="file-v2-logo")
-        ET.SubElement(lf, "name").text = logo_file.name
-        ET.SubElement(lf, "pathurl").text = _path_to_premiere_url(logo_file)
-        _add_rate(lf, fps)
-        ET.SubElement(lf, "duration").text = str(outro_start_f)
+        _attach_video_file(lclip, "file-v2-logo", logo_file, outro_start_f)
 
-    # Audio Tracks: A1 (Voiceover), A2 (BGM), A3 (Transition SFX)
+    # Audio Tracks: A1 (Voiceover), A2 (BGM), A3 (Non-Overlapping Transition SFX with canonical <file id/> refs)
     audio = ET.SubElement(media, "audio")
     ET.SubElement(audio, "numOutputChannels").text = "2"
     af = ET.SubElement(audio, "format")
@@ -378,35 +406,54 @@ def generate_full_premiere_xml_from_director(
         ET.SubElement(ac, "end").text = str(end_f)
         ET.SubElement(ac, "in").text = "0"
         ET.SubElement(ac, "out").text = str(dur_f)
-        f_el = ET.SubElement(ac, "file", id=fid)
-        ET.SubElement(f_el, "name").text = path.name
-        ET.SubElement(f_el, "pathurl").text = _path_to_premiere_url(path)
-        _add_rate(f_el, fps)
-        ET.SubElement(f_el, "duration").text = str(dur_f)
-        fm = ET.SubElement(f_el, "media")
-        fa = ET.SubElement(fm, "audio")
-        ET.SubElement(fa, "channelcount").text = "2"
+
+        key = f"audio::{path.resolve()}"
+        if key in defined_file_ids:
+            ET.SubElement(ac, "file", id=defined_file_ids[key])
+        else:
+            defined_file_ids[key] = fid
+            f_el = ET.SubElement(ac, "file", id=fid)
+            ET.SubElement(f_el, "name").text = path.name
+            ET.SubElement(f_el, "pathurl").text = _path_to_premiere_url(path)
+            _add_rate(f_el, fps)
+            ET.SubElement(f_el, "duration").text = str(dur_f)
+            fm = ET.SubElement(f_el, "media")
+            fa = ET.SubElement(fm, "audio")
+            fasc = ET.SubElement(fa, "samplecharacteristics")
+            ET.SubElement(fasc, "depth").text = "16"
+            ET.SubElement(fasc, "samplerate").text = "48000"
+            ET.SubElement(fa, "channelcount").text = "2"
+
         st_el = ET.SubElement(ac, "sourcetrack")
         ET.SubElement(st_el, "mediatype").text = "audio"
         ET.SubElement(st_el, "trackindex").text = "1"
 
     a1 = ET.SubElement(audio, "track")
+    ET.SubElement(a1, "enabled").text = "TRUE"
+    ET.SubElement(a1, "locked").text = "FALSE"
     vo_file = _copy_asset(voiceover_rel, "voiceover_mastered.mp3")
     if vo_file:
         _add_audio_clip(a1, "clip-a1-vo", "file-a1-vo", vo_file, 0, total_frames)
 
     a2 = ET.SubElement(audio, "track")
+    ET.SubElement(a2, "enabled").text = "TRUE"
+    ET.SubElement(a2, "locked").text = "FALSE"
     bgm_file = _copy_asset(bgm_rel, "bgm_mastered.mp3")
     if bgm_file:
         _add_audio_clip(a2, "clip-a2-bgm", "file-a2-bgm", bgm_file, 0, total_frames)
 
     a3 = ET.SubElement(audio, "track")
+    ET.SubElement(a3, "enabled").text = "TRUE"
+    ET.SubElement(a3, "locked").text = "FALSE"
     sfx_file = _copy_asset(sfx_rel, "sfx_transition_mastered.mp3")
     if sfx_file:
+        prev_sfx_end = 0
         for idx, sc in enumerate(scene_props[1:], 1):
-            cut_f = max(0, int(round(float(sc["start_sec"]) * fps)) - 4)
-            if cut_f < total_frames - 30:
-                _add_audio_clip(a3, f"clip-a3-sfx-{idx}", f"file-a3-sfx-{idx}", sfx_file, cut_f, min(total_frames, cut_f + 30))
+            cut_f = max(prev_sfx_end, int(round(float(sc["start_sec"]) * fps)) - 4)
+            end_f = min(total_frames, cut_f + 24)
+            if cut_f < total_frames - 30 and end_f > cut_f:
+                _add_audio_clip(a3, f"clip-a3-sfx-{idx}", "file-a3-sfx", sfx_file, cut_f, end_f)
+                prev_sfx_end = end_f
 
     rough_bytes = ET.tostring(xmeml, encoding="utf-8")
     dom = minidom.parseString(rough_bytes)

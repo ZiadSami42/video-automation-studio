@@ -48,6 +48,20 @@ export interface BrandAssetsProp {
   icon_phone: string;
 }
 
+export interface BrandLayoutSpec {
+  frame_enabled?: boolean;
+  frame_color?: string;
+  frame_radius_px?: number;
+  frame_thickness_px?: number;
+  logo_position?: "top-right" | "top-left" | "top-center" | "bottom-right" | "bottom-left" | "hidden";
+  logo_width_px?: number;
+  social_bar_position?: "bottom" | "top" | "hidden";
+  social_bar_bg?: string;
+  caption_vertical_position?: "bottom" | "lower-third" | "center" | "top";
+  caption_style?: "dark_pill" | "accent_pill" | "minimal_shadow" | "broadcast_bar";
+  outro_theme?: "light" | "dark";
+}
+
 export interface ArabicReelProps {
   title: string;
   subtitle: string;
@@ -66,6 +80,7 @@ export interface ArabicReelProps {
   social_handle: string;
   website: string;
   phone: string;
+  brand_layout?: BrandLayoutSpec;
   brand_assets: BrandAssetsProp;
   fps: number;
   total_duration_sec: number;

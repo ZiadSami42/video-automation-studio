@@ -177,3 +177,66 @@ def generate_brand_onboarding_pack(
         model="gemini-3.5-flash-lite",
         temperature=0.3,
     )
+
+
+BRAND_LAYOUT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "required": [
+        "frame_enabled",
+        "frame_color",
+        "frame_radius_px",
+        "frame_thickness_px",
+        "logo_position",
+        "logo_width_px",
+        "social_bar_position",
+        "social_bar_bg",
+        "caption_vertical_position",
+        "caption_style",
+        "outro_theme",
+        "summary_ar",
+    ],
+    "properties": {
+        "frame_enabled": {"type": "boolean"},
+        "frame_color": {"type": "string", "description": "CSS color e.g. rgba(255,255,255,0.88) or #ef4444"},
+        "frame_radius_px": {"type": "integer", "minimum": 0, "maximum": 64},
+        "frame_thickness_px": {"type": "integer", "minimum": 2, "maximum": 12},
+        "logo_position": {
+            "type": "string",
+            "enum": ["top-right", "top-left", "top-center", "bottom-right", "bottom-left", "hidden"],
+        },
+        "logo_width_px": {"type": "integer", "minimum": 140, "maximum": 360},
+        "social_bar_position": {"type": "string", "enum": ["bottom", "top", "hidden"]},
+        "social_bar_bg": {"type": "string", "description": "CSS background e.g. rgba(12,16,24,0.86)"},
+        "caption_vertical_position": {"type": "string", "enum": ["bottom", "lower-third", "center", "top"]},
+        "caption_style": {
+            "type": "string",
+            "enum": ["dark_pill", "accent_pill", "minimal_shadow", "broadcast_bar"],
+        },
+        "outro_theme": {"type": "string", "enum": ["light", "dark"]},
+        "summary_ar": {"type": "string", "description": "1-sentence Arabic summary of the compiled layout rules."},
+    },
+}
+
+
+def compile_brand_layout_spec(
+    client: GeminiClient,
+    brand_profile: dict[str, Any],
+    description_text: str,
+) -> tuple[dict[str, Any], str]:
+    """Compile a user's plain-Arabic/English layout description into a permanent Remotion BrandLayoutSpec."""
+    system = (
+        "أنت مهندس تصميم واجهات فيديو (Remotion Layout Compiler). "
+        "حوّل الوصف النصي الذي كتبه المستخدم عن أماكن الإطار، الشعار، شريط التواصل، والترجمة إلى JSON دقيق ومستقر "
+        "يُحفظ كإعداد ثابت لهذا البراند في كل فيديوهاته المستقبلية. حافظ على القيم الافتراضية الأنيقة لأي عنصر لم يذكره المستخدم."
+    )
+    prompt = (
+        f"البراند: {brand_profile.get('brand_name', '')} | اللون المميز: {brand_profile.get('accent_color', '#f6c957')}\n\n"
+        f"وصف المستخدم المطلوب تثبيته للبراند:\n\"\"\"\n{description_text}\n\"\"\""
+    )
+    return client.generate_structured_json(
+        prompt=prompt,
+        system_instruction=system,
+        schema=BRAND_LAYOUT_SCHEMA,
+        model="gemini-3.5-flash-lite",
+        temperature=0.1,
+    )
